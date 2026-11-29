@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: telegram-frame-bot-free
+    runtime: docker
+    plan: free
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

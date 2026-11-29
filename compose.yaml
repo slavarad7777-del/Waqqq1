@@ -1,0 +1,26 @@
+services:
+  bot:
+    build: .
+    user: "101:101"
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Укажи TELEGRAM_BOT_TOKEN в окружении или файле .env}
+      TELEGRAM_USER_ID: ${TELEGRAM_USER_ID:-}
+      TELEGRAM_LOCAL_API_URL: http://telegram-api:8081
+    volumes:
+      - telegram-data:/var/lib/telegram-bot-api:ro
+    depends_on:
+      - telegram-api
+    restart: unless-stopped
+  telegram-api:
+    image: aiogram/telegram-bot-api:10.5
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?Укажи TELEGRAM_API_ID в окружении или файле .env}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?Укажи TELEGRAM_API_HASH в окружении или файле .env}
+      TELEGRAM_LOCAL: "1"
+      TELEGRAM_VERBOSITY: "1"
+    volumes:
+      - telegram-data:/var/lib/telegram-bot-api
+    restart: unless-stopped
+
+volumes:
+  telegram-data:
