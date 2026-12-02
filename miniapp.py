@@ -144,7 +144,8 @@ class MiniAppPage(RequestHandler):
         self.set_header(
             "Content-Security-Policy",
             "default-src 'none'; script-src 'unsafe-inline' https://telegram.org; "
-            "style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'",
+            "style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src blob:; "
+            "base-uri 'none'; form-action 'none'",
         )
         self.write(Path(__file__).with_name("miniapp.html").read_bytes())
 
