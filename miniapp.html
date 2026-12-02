@@ -3,38 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101116">
   <title>Кадры из видео</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      color-scheme: light dark;
-      --panel: var(--tg-theme-section-bg-color, light-dark(#fff, #17212b));
-      --surface: var(--tg-theme-secondary-bg-color, light-dark(#edf2f7, #101922));
-      --muted: var(--tg-theme-hint-color, GrayText);
-      --accent: var(--tg-theme-button-color, #2468cd);
-      --border: color-mix(in srgb, currentColor 15%, transparent);
+      color-scheme: dark;
+      --panel: #191b23;
+      --surface: #101116;
+      --control: #22242e;
+      --ink: #f3f4f8;
+      --muted: #a2a7b9;
+      --accent: #c5b6ff;
+      --accent-ink: #1b1234;
+      --border: #343643;
+      --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
     }
     body {
       background: var(--surface);
-      color: var(--tg-theme-text-color, CanvasText);
+      color: var(--ink);
       font-family: system-ui, sans-serif;
       margin: 0;
     }
     main {
       box-sizing: border-box;
       margin: 0 auto;
-      max-width: 570px;
-      padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      max-width: 690px;
+      padding: max(26px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
     }
-    h1 { font-size: clamp(29px, 8vw, 36px); letter-spacing: -.045em; line-height: 1.12; margin: 0 0 8px; }
-    h2 { font-size: 22px; letter-spacing: -.025em; margin: 0; }
+    main:has(#result:not([hidden])) { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+    h1 { font-size: clamp(33px, 8vw, 46px); font-weight: 750; letter-spacing: -.05em; line-height: 1.05; margin: 0 0 8px; }
+    h2 { font-size: 22px; letter-spacing: -.035em; margin: 0; }
     p { line-height: 1.45; margin: 0; }
     header { margin: 0 4px 18px; }
     .hint { color: var(--muted); }
     .panel {
       display: grid; gap: 15px; padding: 15px; margin-bottom: 12px;
-      border: 1px solid var(--border); border-radius: 18px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 16px; background: var(--panel);
     }
     label { display: grid; gap: 6px; }
     .field-label, summary { font-size: .88rem; font-weight: 650; }
@@ -47,7 +53,7 @@
     }
     input, select { padding: 8px 11px; }
     input[type="text"], input[type="number"], select {
-      background: var(--surface);
+      background: var(--control);
       border: 1px solid var(--border);
       border-radius: 10px;
     }
@@ -62,14 +68,14 @@
       background: var(--accent);
       border: 0;
       border-radius: 12px;
-      color: var(--tg-theme-button-text-color, white);
+      color: var(--accent-ink);
       font-weight: 600;
       padding: 10px;
       text-align: center;
       cursor: pointer;
     }
     .button { display: block; text-decoration: none; }
-    .secondary { color: inherit; background: transparent; border: 1px solid var(--border); }
+    .secondary { color: var(--ink); background: var(--control); border: 1px solid var(--border); }
     :where(button, input, select, summary, a):focus-visible, .file-picker:focus-within {
       outline: 2px solid var(--accent); outline-offset: 3px;
     }
@@ -77,13 +83,13 @@
     .file-picker {
       position: relative; display: flex; flex-wrap: wrap; justify-content: space-between;
       align-items: center; gap: 6px 12px; padding: 12px;
-      border: 1px dashed var(--border); border-radius: 12px;
+      border: 1px dashed #5e5479; border-radius: 10px;
       background: var(--surface); cursor: pointer;
     }
     .file-picker input { position: absolute; inset: 0; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
     .file-title { color: var(--accent); font-weight: 700; }
     .file-name { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; min-width: 0; }
-    .settings-grid, .range-grid, .result-actions {
+    .settings-grid, .range-grid {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     }
     .settings-grid label, .range-grid label { min-width: 0; }
@@ -96,21 +102,54 @@
     #status:empty { display: none; }
     #status, #close { margin-bottom: 12px; }
     .result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .result-count { font-size: .875rem; }
-    #toggle-selection { width: auto; font-size: .875rem; padding: 8px 10px; white-space: nowrap; }
-    .result-actions > :only-child, #share { grid-column: 1 / -1; }
-    #share { display: inline-flex; align-items: center; justify-content: center; }
-    .result-actions:has(#send-preview[hidden]) #download { grid-column: 1 / -1; }
+    #result { margin-top: 20px; scroll-margin-top: 12px; }
+    #toggle-selection { width: auto; padding: 8px 12px; white-space: nowrap; }
+    .monitor { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
+    .monitor-picture {
+      display: grid; place-items: center; aspect-ratio: 16 / 10;
+      max-height: 45vh; overflow: hidden; background: #08090d; touch-action: pan-y pinch-zoom;
+    }
+    .monitor-picture img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+    .monitor-transport {
+      display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
+      gap: 8px; padding: 6px; background: #121319; border-top: 1px solid var(--border);
+    }
+    .monitor-transport button { font-size: 1.35rem; padding: 4px; background: var(--control); color: var(--ink); }
+    .monitor-position { text-align: center; }
+    .monitor-position strong { display: block; color: var(--accent); font: 600 1rem var(--mono); }
+    .monitor-position span { font-size: .875rem; color: var(--muted); }
+    .monitor-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .filmstrip-label { font-size: .875rem; color: var(--muted); margin: 3px 0 -7px; }
     #frame-set { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-    .frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    @media (max-width: 440px) { .frames { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .frame-card { position: relative; min-width: 0; }
-    .frame { padding: 0; border: 1px solid var(--border); overflow: hidden; color: inherit; background: var(--surface); }
-    .frame img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #10141b; }
-    .frame span { display: block; padding: 5px; font-size: .8rem; font-variant-numeric: tabular-nums; }
-    .frame-check { position: absolute; top: 0; right: 0; z-index: 1; width: 44px; height: 44px; place-items: center; cursor: pointer; }
-    .frame-check input { width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+    .frames {
+      display: grid; grid-auto-flow: column; grid-auto-columns: clamp(112px, 32vw, 145px);
+      gap: 8px; overflow-x: auto; padding: 4px 4px 8px; overscroll-behavior-inline: contain;
+      scroll-snap-type: x proximity; scrollbar-color: #60577c var(--panel);
+    }
+    .frame-card {
+      min-width: 0; position: relative; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface); scroll-snap-align: start;
+    }
+    .frame-card:has([aria-current="true"]) { border-color: var(--accent); outline: 1px solid var(--accent); }
+    .frame { padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
+    .frame img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #08090d; border-radius: 9px 9px 0 0; }
+    .frame span { display: grid; min-height: 40px; align-items: center; padding: 0 38px 0 6px; font: 500 .75rem var(--mono); }
+    .frame-check { position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; place-items: center; cursor: pointer; }
+    .frame-check input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
     .frame-card:has(input:not(:checked)) .frame img { opacity: .48; }
+    .export-bar {
+      position: fixed; z-index: 2; inset-inline: max(0px, calc((100% - 690px) / 2)); bottom: 0;
+      display: grid; gap: 7px; padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+      background: #171820; border: 1px solid var(--border); border-radius: 15px 15px 0 0;
+    }
+    .result-count { color: var(--muted); font-size: .875rem; }
+    .result-actions { display: flex; gap: 8px; }
+    .result-actions > * { flex: 1 1 0; min-width: 0; }
+    #share { flex: 0 1 auto; width: auto; padding-inline: 8px; font-size: .875rem; }
+    main:has(#export-feedback #job-feedback) { padding-bottom: calc(215px + env(safe-area-inset-bottom)); }
+    #export-feedback:empty { display: none; }
+    #export-feedback #job-feedback { display: grid; gap: 6px; }
+    #export-feedback :is(progress, #status, #close) { margin: 0; }
     dialog { width: min(94vw, 460px); box-sizing: border-box; border: 1px solid var(--border); color: inherit; background: var(--panel); border-radius: 14px; }
     dialog::backdrop { background: #000a; }
     dialog img { display: block; width: 100%; max-height: 66vh; object-fit: contain; margin: 10px 0; }
@@ -161,25 +200,43 @@
     <button id="send" class="secondary" type="submit" disabled>Сразу отправить в чат</button>
   </form>
   <video muted playsinline preload="auto" hidden></video>
-  <progress id="progress" value="0" hidden></progress>
-  <p id="status" role="status" aria-live="polite"></p>
-  <button id="close" type="button" hidden>Вернуться в чат</button>
+  <div id="main-feedback">
+    <div id="job-feedback">
+      <progress id="progress" value="0" hidden></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="close" type="button" hidden>Вернуться в чат</button>
+    </div>
+  </div>
   <section id="result" class="panel" aria-labelledby="result-heading" hidden>
     <div class="result-head">
-      <div>
-        <h2 id="result-heading">Кадры</h2>
-        <p id="result-count" class="hint result-count" role="status"></p>
-      </div>
+      <h2 id="result-heading">Кадры</h2>
       <button id="toggle-selection" type="button" class="secondary">Снять все</button>
     </div>
-    <div class="result-actions">
-      <button id="send-preview" type="button" hidden>Отправить в чат</button>
-      <a id="download" class="button secondary" href="#" download="video-frames.zip">Скачать ZIP</a>
-      <button id="share" type="button" class="secondary" hidden>Сохранить или поделиться ZIP</button>
+    <div class="monitor" id="monitor" aria-label="Предпросмотр кадра">
+      <div id="monitor-picture" class="monitor-picture"><img id="active-image" alt="" draggable="false"></div>
+      <div class="monitor-transport">
+        <button id="previous-frame" type="button" aria-label="Предыдущий кадр">‹</button>
+        <p class="monitor-position"><strong id="active-time"></strong><span id="active-number"></span></p>
+        <button id="next-frame" type="button" aria-label="Следующий кадр">›</button>
+      </div>
     </div>
+    <div class="monitor-actions">
+      <button id="open-frame" type="button" class="secondary">На весь экран</button>
+      <a id="download-active" class="button secondary" href="#" download>Скачать JPG</a>
+    </div>
+    <p class="filmstrip-label">Лента кадров</p>
     <fieldset id="frame-set" aria-label="Выбор кадров для отправки и скачивания">
       <div id="frames" class="frames"></div>
     </fieldset>
+    <div class="export-bar">
+      <p id="result-count" class="result-count" role="status"></p>
+      <div id="export-feedback"></div>
+      <div class="result-actions">
+        <a id="download" class="button secondary" href="#" download="video-frames.zip">Скачать ZIP</a>
+        <button id="send-preview" type="button" hidden>В чат</button>
+        <button id="share" type="button" class="secondary" aria-label="Поделиться ZIP" hidden>Поделиться</button>
+      </div>
+    </div>
   </section>
   <dialog id="viewer" aria-labelledby="viewer-heading">
     <h2 id="viewer-heading">Кадр</h2>
@@ -204,6 +261,9 @@
   const video = document.querySelector("video");
   const progress = document.querySelector("#progress");
   const status = document.querySelector("#status");
+  const jobFeedback = document.querySelector("#job-feedback");
+  const mainFeedback = document.querySelector("#main-feedback");
+  const exportFeedback = document.querySelector("#export-feedback");
   const canvas = document.createElement("canvas");
   const maxFrames = 500;
   const maxAlbum = 10;
@@ -215,6 +275,14 @@
   const frameSet = document.querySelector("#frame-set");
   const toggleSelection = document.querySelector("#toggle-selection");
   const previews = document.querySelector("#frames");
+  const monitorPicture = document.querySelector("#monitor-picture");
+  const activeImage = document.querySelector("#active-image");
+  const activeTime = document.querySelector("#active-time");
+  const activeNumber = document.querySelector("#active-number");
+  const previousFrame = document.querySelector("#previous-frame");
+  const nextFrame = document.querySelector("#next-frame");
+  const openFrame = document.querySelector("#open-frame");
+  const downloadActive = document.querySelector("#download-active");
   const sendPreview = document.querySelector("#send-preview");
   const share = document.querySelector("#share");
   const download = document.querySelector("#download");
@@ -227,7 +295,9 @@
   let busy = false;
   let zipFile;
   let zipUrl;
-  let viewerUrl;
+  let activeUrl;
+  let activeIndex = -1;
+  let gesture;
   let capturedFrames = [];
   let selectedFrames = [];
   let lastSentSelection = "";
@@ -238,6 +308,10 @@
   if (telegram?.initData) {
     telegram.ready();
     telegram.expand();
+    if (telegram.isVersionAtLeast?.("6.9")) {
+      telegram.setHeaderColor?.("#101116");
+      telegram.setBackgroundColor?.("#101116");
+    }
     send.disabled = false;
     sendPreview.hidden = false;
   } else {
@@ -307,6 +381,14 @@
   });
 
   function clearPreview() {
+    mainFeedback.append(jobFeedback);
+    if (viewer.open) viewer.close();
+    if (activeUrl) URL.revokeObjectURL(activeUrl);
+    activeImage.removeAttribute("src");
+    downloadActive.href = "#";
+    activeUrl = undefined;
+    activeIndex = -1;
+    gesture = undefined;
     for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url);
     invalidateZip();
     capturedFrames = [];
@@ -341,6 +423,62 @@
     return "frame_" + String(index + 1).padStart(5, "0") + ".jpg";
   }
 
+  function showFrame(index) {
+    const entry = capturedFrames[index];
+    if (!entry || index === activeIndex) return;
+    capturedFrames[activeIndex]?.button.removeAttribute("aria-current");
+    if (activeUrl) URL.revokeObjectURL(activeUrl);
+    activeIndex = index;
+    activeUrl = URL.createObjectURL(entry.blob);
+    activeImage.src = activeUrl;
+    activeImage.alt = entry.label;
+    activeTime.textContent = entry.timecode;
+    activeNumber.textContent = "Кадр " + (index + 1) + " из " + capturedFrames.length;
+    previousFrame.disabled = index === 0;
+    nextFrame.disabled = index === capturedFrames.length - 1;
+    downloadActive.href = activeUrl;
+    downloadActive.download = entry.name;
+    entry.button.setAttribute("aria-current", "true");
+
+    const strip = previews.getBoundingClientRect();
+    const card = entry.button.getBoundingClientRect();
+    if (card.left < strip.left) {
+      previews.scrollLeft += card.left - strip.left - 4;
+    } else if (card.right > strip.right) {
+      previews.scrollLeft += card.right - strip.right + 4;
+    }
+  }
+
+  previousFrame.addEventListener("click", () => showFrame(activeIndex - 1));
+  nextFrame.addEventListener("click", () => showFrame(activeIndex + 1));
+
+  monitorPicture.addEventListener("pointerdown", event => {
+    if (event.pointerType === "touch" && event.isPrimary) {
+      gesture = {id: event.pointerId, x: event.clientX, y: event.clientY};
+    }
+  });
+  monitorPicture.addEventListener("pointercancel", () => { gesture = undefined; });
+  monitorPicture.addEventListener("pointerup", event => {
+    if (!gesture || event.pointerId !== gesture.id) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    gesture = undefined;
+    if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      showFrame(activeIndex + (dx < 0 ? 1 : -1));
+    }
+  });
+
+  openFrame.addEventListener("click", () => {
+    const entry = capturedFrames[activeIndex];
+    if (!entry || viewer.open) return;
+    viewerHeading.textContent = entry.label;
+    largeFrame.src = activeUrl;
+    largeFrame.alt = entry.label;
+    downloadFrame.href = activeUrl;
+    downloadFrame.download = entry.name;
+    viewer.showModal();
+  });
+
   async function addPreview(entry, index, time) {
     const context = thumbnailCanvas.getContext("2d", {alpha: false});
     if (!context) throw new Error("Не удалось создать миниатюру.");
@@ -349,7 +487,8 @@
     if (!thumbnail) throw new Error("Не удалось сохранить миниатюру.");
     const url = URL.createObjectURL(thumbnail);
     previewUrls.push(url);
-    const label = "Кадр " + (index + 1) + ", " + timecode(time);
+    const timestamp = timecode(time);
+    const label = "Кадр " + (index + 1) + ", " + timestamp;
     const item = document.createElement("button");
     item.className = "frame";
     item.type = "button";
@@ -359,18 +498,9 @@
     image.loading = "lazy";
     image.src = url;
     const caption = document.createElement("span");
-    caption.textContent = timecode(time);
+    caption.textContent = timestamp;
     item.append(image, caption);
-    item.addEventListener("click", () => {
-      if (viewer.open) return;
-      viewerUrl = URL.createObjectURL(entry.blob);
-      viewerHeading.textContent = label;
-      largeFrame.src = viewerUrl;
-      largeFrame.alt = label;
-      downloadFrame.href = viewerUrl;
-      downloadFrame.download = entry.name;
-      viewer.showModal();
-    });
+    item.addEventListener("click", () => showFrame(index));
     const check = document.createElement("input");
     check.type = "checkbox";
     check.checked = true;
@@ -383,14 +513,15 @@
     card.className = "frame-card";
     card.append(item, checkLabel);
     entry.checkbox = check;
+    entry.button = item;
+    entry.label = label;
+    entry.timecode = timestamp;
     previews.append(card);
   }
 
   viewer.addEventListener("close", () => {
     largeFrame.removeAttribute("src");
     downloadFrame.removeAttribute("href");
-    if (viewerUrl) URL.revokeObjectURL(viewerUrl);
-    viewerUrl = undefined;
   });
   document.querySelector("#close-frame").addEventListener("click", () => viewer.close());
 
@@ -619,6 +750,7 @@
     if (busy || !telegram?.initData || !selectedFrames.length || sendPreview.disabled) return;
     const frames = selectedFrames;
     lockControls(true);
+    exportFeedback.append(jobFeedback);
     close.hidden = true;
     beginProgress(frames.length);
     telegram.enableClosingConfirmation?.();
@@ -708,6 +840,8 @@
       status.textContent = "";
       progress.hidden = true;
       result.hidden = false;
+      showFrame(0);
+      result.scrollIntoView({block: "start"});
     } catch (error) {
       if (!directSend) clearPreview();
       status.textContent = error.message;
