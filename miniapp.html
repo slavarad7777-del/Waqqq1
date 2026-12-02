@@ -143,6 +143,8 @@
       background: #171820; border: 1px solid var(--border); border-radius: 15px 15px 0 0;
     }
     .result-count { color: var(--muted); font-size: .875rem; }
+    #zip-status { color: var(--muted); font-size: .875rem; }
+    #zip-status:empty { display: none; }
     .result-actions { display: flex; gap: 8px; }
     .result-actions > * { flex: 1 1 0; min-width: 0; }
     #share { flex: 0 1 auto; width: auto; padding-inline: 8px; font-size: .875rem; }
@@ -231,6 +233,7 @@
     <div class="export-bar">
       <p id="result-count" class="result-count" role="status"></p>
       <div id="export-feedback"></div>
+      <p id="zip-status" role="status" aria-live="polite"></p>
       <div class="result-actions">
         <a id="download" class="button secondary" href="#" download="video-frames.zip">Скачать ZIP</a>
         <button id="send-preview" type="button" hidden>В чат</button>
@@ -286,6 +289,7 @@
   const sendPreview = document.querySelector("#send-preview");
   const share = document.querySelector("#share");
   const download = document.querySelector("#download");
+  const zipStatus = document.querySelector("#zip-status");
   const viewer = document.querySelector("#viewer");
   const viewerHeading = document.querySelector("#viewer-heading");
   const largeFrame = document.querySelector("#large-frame");
@@ -295,6 +299,7 @@
   let busy = false;
   let zipFile;
   let zipUrl;
+  let zipRequest;
   let activeUrl;
   let activeIndex = -1;
   let gesture;
@@ -336,14 +341,35 @@
   function invalidateZip() {
     if (zipUrl) URL.revokeObjectURL(zipUrl);
     zipUrl = zipFile = undefined;
+    zipRequest = undefined;
     download.href = "#";
+    zipStatus.textContent = "";
   }
 
-  function getZip() {
-    if (!zipFile) {
-      zipFile = new File([zipFrames(selectedFrames)], "video-frames.zip", {type: "application/zip"});
+  async function prepareZip() {
+    const entries = selectedFrames;
+    if (zipRequest === entries) return false;
+    zipRequest = entries;
+    zipStatus.textContent = "Собираю ZIP…";
+    try {
+      for (const entry of entries) {
+        if (entries !== selectedFrames) return false;
+        if (entry.checksum === undefined) {
+          entry.checksum = crc32(new Uint8Array(await entry.blob.arrayBuffer()));
+        }
+      }
+      if (entries !== selectedFrames) return false;
+      zipFile = new File([zipFrames(entries)], "video-frames.zip", {type: "application/zip"});
+      zipUrl = URL.createObjectURL(zipFile);
+      download.href = zipUrl;
+      zipStatus.textContent = "";
+      return true;
+    } catch {
+      if (entries === selectedFrames) zipStatus.textContent = "Не удалось собрать ZIP. Попробуй ещё раз.";
+      return false;
+    } finally {
+      if (zipRequest === entries) zipRequest = undefined;
     }
-    return zipFile;
   }
 
   function selectionKey() {
@@ -371,13 +397,23 @@
     updateSelection();
   });
 
-  download.addEventListener("click", event => {
+  download.addEventListener("click", async event => {
     if (busy || !selectedFrames.length) {
       event.preventDefault();
       return;
     }
-    if (!zipUrl) zipUrl = URL.createObjectURL(getZip());
-    download.href = zipUrl;
+    if (zipUrl) {
+      zipStatus.textContent = "";
+      return;
+    }
+
+    event.preventDefault();
+    if (!await prepareZip() || busy) return;
+    if (navigator.userActivation?.isActive !== false) {
+      download.click();
+    } else {
+      zipStatus.textContent = "ZIP готов. Нажми «Скачать ZIP», чтобы сохранить.";
+    }
   });
 
   function clearPreview() {
@@ -527,10 +563,23 @@
 
   share.addEventListener("click", async () => {
     if (busy || !selectedFrames.length) return;
+    if (!zipFile) {
+      if (!await prepareZip() || busy) return;
+      if (navigator.userActivation?.isActive === false) {
+        zipStatus.textContent = "ZIP готов. Нажми «Поделиться».";
+        return;
+      }
+    }
+
+    zipStatus.textContent = "";
     try {
-      await navigator.share({files: [getZip()]});
+      await navigator.share({files: [zipFile]});
     } catch (error) {
-      if (error.name !== "AbortError") status.textContent = "Не удалось открыть меню сохранения. Попробуй скачать ZIP.";
+      if (error.name === "NotAllowedError") {
+        zipStatus.textContent = "ZIP готов. Нажми «Поделиться» ещё раз или скачай архив.";
+      } else if (error.name !== "AbortError") {
+        zipStatus.textContent = "Не удалось открыть меню сохранения. Попробуй скачать ZIP.";
+      }
     }
   });
 
@@ -580,6 +629,17 @@
   }
 
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const minAlbumSpacing = 1000;
+  let albumSpacing = minAlbumSpacing;
+  let nextAlbumAt = 0;
+
+  async function waitForAlbum() {
+    const remaining = Math.ceil(nextAlbumAt - performance.now());
+    if (remaining > 61_000) {
+      throw new Error("Telegram просит подождать ещё " + Math.ceil(remaining / 1000) + " сек.");
+    }
+    if (remaining > 0) await wait(remaining);
+  }
 
   async function sendAlbum(frames, first, total) {
     const body = new FormData();
@@ -587,17 +647,26 @@
     body.append("total", String(total));
     frames.forEach((frame, index) => body.append("frame", frame, "frame_" + (first + index) + ".jpg"));
     for (let attempt = 0; attempt < 4; attempt++) {
+      await waitForAlbum();
+      nextAlbumAt = performance.now() + albumSpacing;
       const response = await fetch("/app/frames", {
         method: "POST",
         headers: {"X-Telegram-Init-Data": telegram.initData},
         body,
       });
       const result = await response.json().catch(() => ({}));
-      if (response.ok && result.sent === frames.length) return;
-      if (response.status === 429 && result.retry_after <= 60 && attempt < 3) {
-        status.textContent = "Telegram просит подождать перед следующим альбомом…";
-        await wait((result.retry_after + 1) * 1000);
-        continue;
+      if (response.ok && result.sent === frames.length) {
+        albumSpacing = Math.max(minAlbumSpacing, Math.floor(albumSpacing * 0.8));
+        return;
+      }
+      const retryAfter = result.retry_after;
+      if (response.status === 429 && Number.isFinite(retryAfter) && retryAfter >= 0) {
+        albumSpacing = Math.min(8000, albumSpacing * 2);
+        nextAlbumAt = Math.max(nextAlbumAt, performance.now() + (retryAfter + 1) * 1000);
+        if (retryAfter <= 60 && attempt < 3) {
+          status.textContent = "Telegram просит подождать перед следующим альбомом…";
+          continue;
+        }
       }
       throw new Error(result.error || "Сервис не подтвердил отправку. Проверь чат с ботом.");
     }
@@ -721,7 +790,6 @@
       progress.value = sent;
       batch = [];
       batchBytes = 0;
-      if (sent < total) await wait(1000);
     }
     try {
       for (let index = 0; index < total; index++) {
@@ -827,7 +895,6 @@
         const entry = {
           name: frameName(index),
           blob: frame,
-          checksum: crc32(new Uint8Array(await frame.arrayBuffer())),
         };
         await addPreview(entry, index, time);
         capturedFrames.push(entry);
