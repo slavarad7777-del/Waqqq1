@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#101116">
+  <meta name="theme-color" content="#14120f">
   <title>Кадры из видео</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
       color-scheme: dark;
-      --panel: #191b23;
-      --surface: #101116;
-      --control: #22242e;
-      --ink: #f3f4f8;
-      --muted: #a2a7b9;
-      --accent: #c5b6ff;
-      --accent-ink: #1b1234;
-      --border: #343643;
+      --panel: #1c1915;
+      --surface: #14120f;
+      --control: #2a251e;
+      --ink: #fff7e7;
+      --muted: #c3b6a2;
+      --accent: #ffc165;
+      --accent-ink: #231705;
+      --border: #443b2e;
       --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
     }
     body {
@@ -83,7 +83,7 @@
     .file-picker {
       position: relative; display: flex; flex-wrap: wrap; justify-content: space-between;
       align-items: center; gap: 6px 12px; padding: 12px;
-      border: 1px dashed #5e5479; border-radius: 10px;
+      border: 1px dashed #89683d; border-radius: 10px;
       background: var(--surface); cursor: pointer;
     }
     .file-picker input { position: absolute; inset: 0; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
@@ -107,24 +107,23 @@
     .monitor { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
     .monitor-picture {
       display: grid; place-items: center; aspect-ratio: 16 / 10;
-      max-height: 45vh; overflow: hidden; background: #08090d; touch-action: pan-y pinch-zoom;
+      max-height: 45vh; overflow: hidden; background: #0c0b09; touch-action: pan-y pinch-zoom;
     }
     .monitor-picture img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
     .monitor-transport {
       display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
-      gap: 8px; padding: 6px; background: #121319; border-top: 1px solid var(--border);
+      gap: 8px; padding: 6px; background: #211d17; border-top: 1px solid var(--border);
     }
     .monitor-transport button { font-size: 1.35rem; padding: 4px; background: var(--control); color: var(--ink); }
     .monitor-position { text-align: center; }
     .monitor-position strong { display: block; color: var(--accent); font: 600 1rem var(--mono); }
     .monitor-position span { font-size: .875rem; color: var(--muted); }
     .monitor-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .filmstrip-label { font-size: .875rem; color: var(--muted); margin: 3px 0 -7px; }
     #frame-set { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
     .frames {
       display: grid; grid-auto-flow: column; grid-auto-columns: clamp(112px, 32vw, 145px);
       gap: 8px; overflow-x: auto; padding: 4px 4px 8px; overscroll-behavior-inline: contain;
-      scroll-snap-type: x proximity; scrollbar-color: #60577c var(--panel);
+      scroll-snap-type: x proximity; scrollbar-color: #886c44 var(--panel);
     }
     .frame-card {
       min-width: 0; position: relative; border: 1px solid var(--border); border-radius: 10px;
@@ -132,7 +131,7 @@
     }
     .frame-card:has([aria-current="true"]) { border-color: var(--accent); outline: 1px solid var(--accent); }
     .frame { padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
-    .frame img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #08090d; border-radius: 9px 9px 0 0; }
+    .frame img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #0c0b09; border-radius: 9px 9px 0 0; }
     .frame span { display: grid; min-height: 40px; align-items: center; padding: 0 38px 0 6px; font: 500 .75rem var(--mono); }
     .frame-check { position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; place-items: center; cursor: pointer; }
     .frame-check input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
@@ -140,7 +139,7 @@
     .export-bar {
       position: fixed; z-index: 2; inset-inline: max(0px, calc((100% - 690px) / 2)); bottom: 0;
       display: grid; gap: 7px; padding: 10px 14px max(12px, env(safe-area-inset-bottom));
-      background: #171820; border: 1px solid var(--border); border-radius: 15px 15px 0 0;
+      background: #201c16; border: 1px solid var(--border); border-radius: 15px 15px 0 0;
     }
     .result-count { color: var(--muted); font-size: .875rem; }
     #zip-status { color: var(--muted); font-size: .875rem; }
@@ -152,6 +151,30 @@
     #export-feedback:empty { display: none; }
     #export-feedback #job-feedback { display: grid; gap: 6px; }
     #export-feedback :is(progress, #status, #close) { margin: 0; }
+    #result { grid-template-columns: minmax(0, 1fr); }
+    .monitor-picture { width: 100%; max-height: min(45dvh, 440px); min-height: 110px; aspect-ratio: var(--frame-ratio, 16 / 9); height: auto; }
+    .monitor-position strong { letter-spacing: .06em; }
+    .monitor-position span { font-variant-numeric: tabular-nums; }
+    .timeline { height: 7px; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 9px); border-bottom: 1px solid var(--border); }
+    .timeline i { display: block; width: 0; height: 100%; border-right: 2px solid var(--accent); box-sizing: border-box; background: #e8a34225; }
+    .export-bar { max-height: 51dvh; overflow-y: auto; box-shadow: 0 -7px 22px #09070375; }
+    .result-actions { flex-wrap: wrap; }
+    #send-preview { flex: 1 0 100%; order: -1; }
+    #receipt { font: 600 .93rem var(--mono); color: var(--accent); }
+    #recovery { display: grid; gap: 6px; }
+    .export-bar:has(#receipt:not([hidden])) :is(#result-count,.result-actions) { display: none; }
+    #main-feedback:has(#receipt:not([hidden])) { position: fixed; z-index: 3; bottom: 0; inset-inline: max(0px, calc((100% - 690px)/2)); background: var(--panel); border-top: 1px solid var(--border); padding: 14px 14px max(14px, env(safe-area-inset-bottom)); max-height: 60dvh; overflow: auto; }
+    #viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #0c0b09; overflow: hidden; }
+    #viewer[open] { display: grid; grid-template-rows: 1fr; }
+    #lens { position: relative; overflow: hidden; touch-action: none; }
+    #large-frame { width: 100%; height: 100%; max-height: none; margin: 0; object-fit: contain; pointer-events: none; }
+    .viewer-top,.viewer-bottom { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px; }
+    .viewer-top { top: 0; padding-top: max(12px,env(safe-area-inset-top)); background: linear-gradient(#100d09dd, transparent); }
+    .viewer-top h2 { flex: 1; font: 600 .9rem var(--mono); }
+    .viewer-top button,.viewer-bottom button { width: auto; min-width: 44px; }
+    .viewer-bottom { bottom: 0; justify-content: center; padding-bottom: max(12px,env(safe-area-inset-bottom)); background: linear-gradient(transparent,#100d09ea); }
+    .viewer-bottom .button { width: auto; margin: 0; }
+    #viewer.clean :is(.viewer-top,.viewer-bottom) { visibility: hidden; }
     dialog { width: min(94vw, 460px); box-sizing: border-box; border: 1px solid var(--border); color: inherit; background: var(--panel); border-radius: 14px; }
     dialog::backdrop { background: #000a; }
     dialog img { display: block; width: 100%; max-height: 66vh; object-fit: contain; margin: 10px 0; }
@@ -205,7 +228,13 @@
   <div id="main-feedback">
     <div id="job-feedback">
       <progress id="progress" value="0" hidden></progress>
+      <p id="receipt" role="status" hidden></p>
       <p id="status" role="status" aria-live="polite"></p>
+      <div id="recovery" hidden>
+        <button id="seen" type="button" hidden>Эти кадры уже в чате</button>
+        <button id="resume" type="button">Продолжить отправку</button>
+        <button id="stop-transfer" type="button" class="secondary">Завершить отправку</button>
+      </div>
       <button id="close" type="button" hidden>Вернуться в чат</button>
     </div>
   </div>
@@ -216,6 +245,7 @@
     </div>
     <div class="monitor" id="monitor" aria-label="Предпросмотр кадра">
       <div id="monitor-picture" class="monitor-picture"><img id="active-image" alt="" draggable="false"></div>
+      <div class="timeline" aria-hidden="true"><i id="playhead"></i></div>
       <div class="monitor-transport">
         <button id="previous-frame" type="button" aria-label="Предыдущий кадр">‹</button>
         <p class="monitor-position"><strong id="active-time"></strong><span id="active-number"></span></p>
@@ -226,7 +256,6 @@
       <button id="open-frame" type="button" class="secondary">На весь экран</button>
       <a id="download-active" class="button secondary" href="#" download>Скачать JPG</a>
     </div>
-    <p class="filmstrip-label">Лента кадров</p>
     <fieldset id="frame-set" aria-label="Выбор кадров для отправки и скачивания">
       <div id="frames" class="frames"></div>
     </fieldset>
@@ -242,10 +271,13 @@
     </div>
   </section>
   <dialog id="viewer" aria-labelledby="viewer-heading">
-    <h2 id="viewer-heading">Кадр</h2>
-    <img id="large-frame" alt="">
-    <a id="download-frame" class="button secondary" download>Скачать кадр</a>
-    <button id="close-frame" class="secondary" type="button">Закрыть</button>
+    <div id="lens"><img id="large-frame" alt="" draggable="false"></div>
+    <div class="viewer-top"><h2 id="viewer-heading">Кадр</h2><button id="close-frame" class="secondary" type="button">Закрыть</button></div>
+    <div class="viewer-bottom">
+      <button id="viewer-prev" class="secondary" type="button" aria-label="Предыдущий кадр">‹</button>
+      <a id="download-frame" class="button secondary" download>Скачать JPG</a>
+      <button id="viewer-next" class="secondary" type="button" aria-label="Следующий кадр">›</button>
+    </div>
   </dialog>
 </main>
 <script>
@@ -296,6 +328,11 @@
   const downloadFrame = document.querySelector("#download-frame");
   const thumbnailCanvas = document.createElement("canvas");
   const previewUrls = [];
+  const receipt = document.querySelector("#receipt");
+  const recovery = document.querySelector("#recovery");
+  const seen = document.querySelector("#seen");
+  const resume = document.querySelector("#resume");
+  let transfer;
   let busy = false;
   let zipFile;
   let zipUrl;
@@ -314,8 +351,8 @@
     telegram.ready();
     telegram.expand();
     if (telegram.isVersionAtLeast?.("6.9")) {
-      telegram.setHeaderColor?.("#101116");
-      telegram.setBackgroundColor?.("#101116");
+      telegram.setHeaderColor?.("#14120f");
+      telegram.setBackgroundColor?.("#14120f");
     }
     send.disabled = false;
     sendPreview.hidden = false;
@@ -326,6 +363,7 @@
 
   function lockControls(locked) {
     busy = locked;
+    locked = locked || Boolean(transfer);
     const byCount = mode.value === "count";
     document.querySelector("#interval-field").hidden = byCount;
     document.querySelector("#count-field").hidden = !byCount;
@@ -378,7 +416,11 @@
 
   function updateExportActions() {
     const empty = selectedFrames.length === 0;
-    sendPreview.disabled = busy || empty || selectionKey() === lastSentSelection;
+    const count = selectedFrames.length;
+    const noun = count % 10 === 1 && count % 100 !== 11 ? "кадр" :
+      (count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14) ? "кадра" : "кадров");
+    sendPreview.textContent = "Отправить " + count + " " + noun;
+    sendPreview.disabled = busy || Boolean(transfer) || empty || selectionKey() === lastSentSelection;
     share.disabled = busy || empty;
     download.setAttribute("aria-disabled", String(busy || empty));
   }
@@ -417,6 +459,7 @@
   });
 
   function clearPreview() {
+    receipt.hidden = recovery.hidden = true;
     mainFeedback.append(jobFeedback);
     if (viewer.open) viewer.close();
     if (activeUrl) URL.revokeObjectURL(activeUrl);
@@ -475,6 +518,8 @@
     downloadActive.href = activeUrl;
     downloadActive.download = entry.name;
     entry.button.setAttribute("aria-current", "true");
+    document.querySelector("#playhead").style.width = ((index + 1) / capturedFrames.length * 100) + "%";
+    if (viewer.open) updateViewer();
 
     const strip = previews.getBoundingClientRect();
     const card = entry.button.getBoundingClientRect();
@@ -488,7 +533,9 @@
   previousFrame.addEventListener("click", () => showFrame(activeIndex - 1));
   nextFrame.addEventListener("click", () => showFrame(activeIndex + 1));
 
+  let swipedMonitor = false;
   monitorPicture.addEventListener("pointerdown", event => {
+    swipedMonitor = false;
     if (event.pointerType === "touch" && event.isPrimary) {
       gesture = {id: event.pointerId, x: event.clientX, y: event.clientY};
     }
@@ -500,19 +547,93 @@
     const dy = event.clientY - gesture.y;
     gesture = undefined;
     if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      swipedMonitor = true;
       showFrame(activeIndex + (dx < 0 ? 1 : -1));
     }
   });
 
-  openFrame.addEventListener("click", () => {
+  const lens = document.querySelector("#lens");
+  const viewerPrev = document.querySelector("#viewer-prev");
+  const viewerNext = document.querySelector("#viewer-next");
+  const pointers = new Map();
+  let zoom = 1, panX = 0, panY = 0;
+  let touchStart, lastPair, wasPinch;
+  function paintZoom() {
+    const limitX = lens.clientWidth * (zoom - 1) / 2;
+    const limitY = lens.clientHeight * (zoom - 1) / 2;
+    panX = Math.max(-limitX, Math.min(limitX, panX));
+    panY = Math.max(-limitY, Math.min(limitY, panY));
+    largeFrame.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")";
+  }
+  function updateViewer() {
     const entry = capturedFrames[activeIndex];
-    if (!entry || viewer.open) return;
-    viewerHeading.textContent = entry.label;
-    largeFrame.src = activeUrl;
+    zoom = 1;
+    panX = panY = 0;
+    paintZoom();
+    viewerHeading.textContent = entry.timecode + " · " + (activeIndex + 1) + " из " + capturedFrames.length;
+    largeFrame.src = downloadFrame.href = activeUrl;
     largeFrame.alt = entry.label;
-    downloadFrame.href = activeUrl;
     downloadFrame.download = entry.name;
+    viewerPrev.disabled = previousFrame.disabled;
+    viewerNext.disabled = nextFrame.disabled;
+  }
+  function enterViewer() {
+    if (!capturedFrames[activeIndex] || viewer.open) return;
+    viewer.classList.remove("clean");
     viewer.showModal();
+    updateViewer();
+  }
+  openFrame.addEventListener("click", enterViewer);
+  monitorPicture.addEventListener("click", event => {
+    if (!swipedMonitor) enterViewer();
+    swipedMonitor = false;
+  });
+  viewerPrev.onclick = () => showFrame(activeIndex - 1);
+  viewerNext.onclick = () => showFrame(activeIndex + 1);
+  function pairGeometry() {
+    const [a,b] = pointers.values();
+    return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+  }
+  lens.addEventListener("pointerdown", e => {
+    lens.setPointerCapture(e.pointerId);
+    const point = {x:e.clientX, y:e.clientY};
+    pointers.set(e.pointerId, point);
+    if (pointers.size === 1) { touchStart = point; wasPinch = false; }
+    if (pointers.size === 2) { wasPinch = true; lastPair = pairGeometry(); }
+  });
+  lens.addEventListener("pointermove", e => {
+    const previous = pointers.get(e.pointerId);
+    if (!previous) return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (pointers.size === 2 && lastPair) {
+      const pair = pairGeometry();
+      const bounds = lens.getBoundingClientRect();
+      const cx = bounds.left + bounds.width/2, cy = bounds.top + bounds.height/2;
+      const next = Math.max(1, Math.min(5, zoom * pair.distance / lastPair.distance));
+      panX = pair.x - cx - (lastPair.x - cx - panX) * next / zoom;
+      panY = pair.y - cy - (lastPair.y - cy - panY) * next / zoom;
+      zoom = next;
+      lastPair = pair;
+    } else if (pointers.size === 1 && zoom > 1) {
+      panX += e.clientX - previous.x;
+      panY += e.clientY - previous.y;
+    }
+    paintZoom();
+  });
+  function lift(e) {
+    if (!pointers.delete(e.pointerId)) return;
+    lastPair = pointers.size === 2 ? pairGeometry() : undefined;
+    if (e.type === "pointercancel") wasPinch = true;
+    if (pointers.size || wasPinch || !touchStart) return;
+    const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+    if (Math.hypot(dx,dy) < 10) viewer.classList.toggle("clean");
+    else if (zoom === 1 && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)*1.3) showFrame(activeIndex + (dx < 0 ? 1 : -1));
+  }
+  lens.addEventListener("pointerup", lift);
+  lens.addEventListener("pointercancel", lift);
+  viewer.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") showFrame(activeIndex - 1);
+    if (e.key === "ArrowRight") showFrame(activeIndex + 1);
   });
 
   async function addPreview(entry, index, time) {
@@ -649,16 +770,27 @@
     for (let attempt = 0; attempt < 4; attempt++) {
       await waitForAlbum();
       nextAlbumAt = performance.now() + albumSpacing;
-      const response = await fetch("/app/frames", {
-        method: "POST",
-        headers: {"X-Telegram-Init-Data": telegram.initData},
-        body,
-      });
-      const result = await response.json().catch(() => ({}));
+      transfer.uncertain = frames.length;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90000);
+      let response, result;
+      try {
+        response = await fetch("/app/frames", {
+          method: "POST",
+          headers: {"X-Telegram-Init-Data": telegram.initData},
+          body,
+          signal: controller.signal,
+        });
+        result = await response.json().catch(() => ({}));
+      } finally {
+        clearTimeout(timeout);
+      }
       if (response.ok && result.sent === frames.length) {
+        transfer.uncertain = 0;
         albumSpacing = Math.max(minAlbumSpacing, Math.floor(albumSpacing * 0.8));
         return;
       }
+      if (result.error && [400,401,403,429].includes(response.status)) transfer.uncertain = 0;
       const retryAfter = result.retry_after;
       if (response.status === 429 && Number.isFinite(retryAfter) && retryAfter >= 0) {
         albumSpacing = Math.min(8000, albumSpacing * 2);
@@ -779,34 +911,85 @@
     };
   }
 
-  async function sendSeries(total, getFrame) {
-    let sent = 0;
-    let batch = [];
-    let batchBytes = 0;
-    async function flush() {
-      status.textContent = "Отправляю кадры " + (sent + 1) + "–" + (sent + batch.length) + " из " + total + "…";
-      await sendAlbum(batch, sent + 1, total);
-      sent += batch.length;
-      progress.value = sent;
-      batch = [];
-      batchBytes = 0;
-    }
-    try {
-      for (let index = 0; index < total; index++) {
-        const frame = await getFrame(index);
-        if (batchBytes + frame.size > maxAlbumBytes) await flush();
-        batch.push(frame);
-        batchBytes += frame.size;
-        if (batch.length === maxAlbum) await flush();
-      }
-      if (batch.length) await flush();
-    } catch (error) {
-      const confirmed = sent ? "Подтверждено кадров: " + sent + ". " : "";
-      throw new Error(confirmed + error.message);
-    }
-    status.textContent = "Отправлено фотографий: " + sent + ".";
-    close.hidden = false;
+  function updateReceipt() {
+    progress.max = transfer.total;
+    progress.value = transfer.sent;
+    receipt.hidden = progress.hidden = false;
+    receipt.textContent = "Доставлено в Telegram · " + transfer.sent + " из " + transfer.total;
   }
+
+  async function sendSeries(total, getFrame, direct) {
+    if (!transfer) transfer = {total, sent: 0, uncertain: 0, direct};
+    recovery.hidden = true;
+    updateReceipt();
+    let batch = [], bytes = 0;
+    async function flush() {
+      const first = transfer.sent + 1;
+      status.textContent = "Отправляю " + first + "–" + (first + batch.length - 1) + "…";
+      await sendAlbum(batch, first, total);
+      transfer.sent += batch.length;
+      updateReceipt();
+      batch = [];
+      bytes = 0;
+    }
+    for (let index = transfer.sent; index < total; index++) {
+      const frame = await getFrame(index);
+      if (bytes + frame.size > maxAlbumBytes) await flush();
+      batch.push(frame);
+      bytes += frame.size;
+      if (batch.length === maxAlbum) await flush();
+    }
+    if (batch.length) await flush();
+    finishTransfer();
+  }
+
+  function finishTransfer() {
+    const delivered = transfer.sent;
+    if (!transfer.direct) lastSentSelection = selectionKey();
+    transfer = undefined;
+    recovery.hidden = true;
+    close.hidden = false;
+    receipt.hidden = progress.hidden = true;
+    status.textContent = "Доставлено в Telegram · " + delivered + " из " + delivered;
+  }
+
+  function pauseTransfer(error) {
+    if (!transfer) { status.textContent = error.message; return; }
+    updateReceipt();
+    const uncertain = transfer.uncertain;
+    const group = (transfer.sent + 1) + "–" + (transfer.sent + uncertain);
+    status.textContent = uncertain
+      ? "Нет подтверждения для " + group + ". Проверь эту группу в чате перед продолжением."
+      : error.message;
+    seen.hidden = !uncertain;
+    resume.textContent = uncertain ? "В чате нет этой группы — повторить" : "Продолжить отправку";
+    recovery.hidden = false;
+  }
+
+  function continueTransfer(markDelivered) {
+    if (busy || !transfer) return;
+    if (markDelivered) transfer.sent += transfer.uncertain;
+    transfer.uncertain = 0;
+    updateReceipt();
+    recovery.hidden = true;
+    if (transfer.sent === transfer.total) {
+      finishTransfer();
+      lockControls(false);
+    } else if (transfer.direct) {
+      runVideo(true, true);
+    } else {
+      sendSelection();
+    }
+  }
+  resume.onclick = () => continueTransfer(false);
+  seen.onclick = () => continueTransfer(true);
+  document.querySelector("#stop-transfer").onclick = () => {
+    if (busy || !transfer) return;
+    status.textContent = "Отправка завершена. Подтверждено " + transfer.sent + " из " + transfer.total + ".";
+    receipt.hidden = progress.hidden = recovery.hidden = true;
+    transfer = undefined;
+    lockControls(false);
+  };
 
   function beginProgress(total) {
     progress.max = total;
@@ -814,8 +997,9 @@
     progress.hidden = false;
   }
 
-  sendPreview.addEventListener("click", async () => {
-    if (busy || !telegram?.initData || !selectedFrames.length || sendPreview.disabled) return;
+  sendPreview.addEventListener("click", () => { if (!sendPreview.disabled) sendSelection(); });
+  async function sendSelection() {
+    if (busy || !telegram?.initData || !selectedFrames.length) return;
     const frames = selectedFrames;
     lockControls(true);
     exportFeedback.append(jobFeedback);
@@ -823,19 +1007,21 @@
     beginProgress(frames.length);
     telegram.enableClosingConfirmation?.();
     try {
-      await sendSeries(frames.length, index => frames[index].blob);
-      lastSentSelection = selectionKey();
+      await sendSeries(frames.length, index => frames[index].blob, false);
     } catch (error) {
-      status.textContent = error.message;
+      pauseTransfer(error);
     } finally {
       telegram.disableClosingConfirmation?.();
       lockControls(false);
     }
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!transfer) runVideo(event.submitter === send, false);
   });
 
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    const directSend = event.submitter === send;
+  async function runVideo(directSend, resuming) {
     if (busy || (directSend && !telegram?.initData)) return;
     const file = fileInput.files[0];
     if (!file) return;
@@ -847,7 +1033,7 @@
       return;
     }
 
-    clearPreview();
+    if (!resuming) clearPreview();
     lockControls(true);
     status.textContent = "Открываю видео…";
     telegram?.enableClosingConfirmation?.();
@@ -876,10 +1062,11 @@
         await sendSeries(total, index => {
           status.textContent = "Готовлю кадр " + (index + 1) + " из " + total + "…";
           return capture(timeAt(index), context, width, height);
-        });
+        }, true);
         return;
       }
 
+      monitorPicture.style.setProperty("--frame-ratio", canvas.width + " / " + canvas.height);
       const thumbnailScale = Math.min(1, 260 / Math.max(canvas.width, canvas.height));
       thumbnailCanvas.width = Math.max(1, Math.round(canvas.width * thumbnailScale));
       thumbnailCanvas.height = Math.max(1, Math.round(canvas.height * thumbnailScale));
@@ -911,7 +1098,7 @@
       result.scrollIntoView({block: "start"});
     } catch (error) {
       if (!directSend) clearPreview();
-      status.textContent = error.message;
+      pauseTransfer(error);
     } finally {
       telegram?.disableClosingConfirmation?.();
       video.removeAttribute("src");
@@ -922,7 +1109,7 @@
       thumbnailCanvas.width = thumbnailCanvas.height = 1;
       lockControls(false);
     }
-  });
+  }
 </script>
 </body>
 </html>
