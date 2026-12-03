@@ -9,5 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY --chmod=644 bot.py miniapp.py miniapp.html ./
 
+COPY assets/ ./assets/
+
 USER 65534:65534
 CMD ["python", "-u", "bot.py"]

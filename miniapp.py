@@ -17,7 +17,7 @@ from telegram.error import RetryAfter, TelegramError
 from telegram.ext import Application
 from tornado.httpserver import HTTPServer
 from tornado.web import Application as WebApplication
-from tornado.web import HTTPError, RequestHandler, stream_request_body
+from tornado.web import HTTPError, RequestHandler, StaticFileHandler, stream_request_body
 
 if TYPE_CHECKING:
     from bot import FramesBot
@@ -257,8 +257,8 @@ class MiniAppPage(RequestHandler):
         self.set_header("Referrer-Policy", "no-referrer")
         self.set_header(
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'unsafe-inline' https://telegram.org; "
-            "style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src blob:; "
+            "default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; "
+            "style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src blob:; "
             "base-uri 'none'; form-action 'none'",
         )
         self.write(Path(__file__).with_name("miniapp.html").read_bytes())
@@ -274,6 +274,7 @@ def make_web_app(
             (r"/telegram", TelegramWebhook),
             (r"/app/frames", PhotoUpload),
             (r"/app/import", SharedVideoUpload),
+            (r"/app/assets/([^/]+)", StaticFileHandler, {"path": str(Path(__file__).with_name("assets"))}),
             (r"/app", MiniAppPage),
         ],
         telegram_app=app,

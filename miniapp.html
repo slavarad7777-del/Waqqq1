@@ -104,38 +104,6 @@
     .result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     #result { margin-top: 20px; scroll-margin-top: 12px; }
     #toggle-selection { width: auto; padding: 8px 12px; white-space: nowrap; }
-    .monitor { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
-    .monitor-picture {
-      display: grid; place-items: center; aspect-ratio: 16 / 10;
-      max-height: 45vh; overflow: hidden; background: #0c0b09; touch-action: pan-y pinch-zoom;
-    }
-    .monitor-picture img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-    .monitor-transport {
-      display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
-      gap: 8px; padding: 6px; background: #211d17; border-top: 1px solid var(--border);
-    }
-    .monitor-transport button { font-size: 1.35rem; padding: 4px; background: var(--control); color: var(--ink); }
-    .monitor-position { text-align: center; }
-    .monitor-position strong { display: block; color: var(--accent); font: 600 1rem var(--mono); }
-    .monitor-position span { font-size: .875rem; color: var(--muted); }
-    .monitor-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    #frame-set { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-    .frames {
-      display: grid; grid-auto-flow: column; grid-auto-columns: clamp(112px, 32vw, 145px);
-      gap: 8px; overflow-x: auto; padding: 4px 4px 8px; overscroll-behavior-inline: contain;
-      scroll-snap-type: x proximity; scrollbar-color: #886c44 var(--panel);
-    }
-    .frame-card {
-      min-width: 0; position: relative; border: 1px solid var(--border); border-radius: 10px;
-      background: var(--surface); scroll-snap-align: start;
-    }
-    .frame-card:has([aria-current="true"]) { border-color: var(--accent); outline: 1px solid var(--accent); }
-    .frame { padding: 0; border: 0; color: inherit; background: transparent; text-align: left; }
-    .frame img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #0c0b09; border-radius: 9px 9px 0 0; }
-    .frame span { display: grid; min-height: 40px; align-items: center; padding: 0 38px 0 6px; font: 500 .75rem var(--mono); }
-    .frame-check { position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; place-items: center; cursor: pointer; }
-    .frame-check input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
-    .frame-card:has(input:not(:checked)) .frame img { opacity: .48; }
     .export-bar {
       position: fixed; z-index: 2; inset-inline: max(0px, calc((100% - 690px) / 2)); bottom: 0;
       display: grid; gap: 7px; padding: 10px 14px max(12px, env(safe-area-inset-bottom));
@@ -152,35 +120,20 @@
     #export-feedback #job-feedback { display: grid; gap: 6px; }
     #export-feedback :is(progress, #status, #close) { margin: 0; }
     #result { grid-template-columns: minmax(0, 1fr); }
-    .monitor-picture { width: 100%; max-height: min(45dvh, 440px); min-height: 110px; aspect-ratio: var(--frame-ratio, 16 / 9); height: auto; }
-    .monitor-position strong { letter-spacing: .06em; }
-    .monitor-position span { font-variant-numeric: tabular-nums; }
-    .timeline { height: 7px; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 9px); border-bottom: 1px solid var(--border); }
-    .timeline i { display: block; width: 0; height: 100%; border-right: 2px solid var(--accent); box-sizing: border-box; background: #e8a34225; }
     .export-bar { max-height: 51dvh; overflow-y: auto; box-shadow: 0 -7px 22px #09070375; }
     .result-actions { flex-wrap: wrap; }
     #send-preview { flex: 1 0 100%; order: -1; }
     #receipt { font: 600 .93rem var(--mono); color: var(--accent); }
     #recovery { display: grid; gap: 6px; }
-    .export-bar:has(#receipt:not([hidden])) :is(#result-count,.result-actions) { display: none; }
+    .export-bar:has(#receipt:not([hidden])) #result-count { display: none; }
     #main-feedback:has(#receipt:not([hidden])) { position: fixed; z-index: 3; bottom: 0; inset-inline: max(0px, calc((100% - 690px)/2)); background: var(--panel); border-top: 1px solid var(--border); padding: 14px 14px max(14px, env(safe-area-inset-bottom)); max-height: 60dvh; overflow: auto; }
-    #viewer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #0c0b09; overflow: hidden; }
-    #viewer[open] { display: grid; grid-template-rows: 1fr; }
-    #lens { position: relative; overflow: hidden; touch-action: none; }
-    #large-frame { width: 100%; height: 100%; max-height: none; margin: 0; object-fit: contain; pointer-events: none; }
-    .viewer-top,.viewer-bottom { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px; }
-    .viewer-top { top: 0; padding-top: max(12px,env(safe-area-inset-top)); background: linear-gradient(#100d09dd, transparent); }
-    .viewer-top h2 { flex: 1; font: 600 .9rem var(--mono); }
-    .viewer-top button,.viewer-bottom button { width: auto; min-width: 44px; }
-    .viewer-bottom { bottom: 0; justify-content: center; padding-bottom: max(12px,env(safe-area-inset-bottom)); background: linear-gradient(transparent,#100d09ea); }
-    .viewer-bottom .button { width: auto; margin: 0; }
-    #viewer.clean :is(.viewer-top,.viewer-bottom) { visibility: hidden; }
-    dialog { width: min(94vw, 460px); box-sizing: border-box; border: 1px solid var(--border); color: inherit; background: var(--panel); border-radius: 14px; }
-    dialog::backdrop { background: #000a; }
-    dialog img { display: block; width: 100%; max-height: 66vh; object-fit: contain; margin: 10px 0; }
-    dialog .button { margin-bottom: 8px; }
     [hidden] { display: none !important; }
   </style>
+  <link rel="stylesheet" href="/app/assets/photoswipe-5.4.4.css">
+  <link rel="stylesheet" href="/app/assets/studio.css?v=1">
+  <script src="/app/assets/photoswipe-5.4.4.js"></script>
+  <script src="/app/assets/embla-8.6.0.js"></script>
+  <script src="/app/assets/studio.js?v=1"></script>
 </head>
 <body>
 <main>
@@ -222,7 +175,7 @@
       <p class="hint range-note">Введи секунды или время в формате 01:20. Пустые поля означают весь ролик.</p>
     </details>
     <button id="start" type="submit">Показать кадры</button>
-    <button id="send" class="secondary" type="submit" disabled>Сразу отправить в чат</button>
+    <button id="send" aria-live="polite" class="secondary" type="submit" disabled>Сразу отправить в чат</button>
   </form>
   <video muted playsinline preload="auto" hidden></video>
   <div id="main-feedback">
@@ -239,23 +192,8 @@
     </div>
   </div>
   <section id="result" class="panel" aria-labelledby="result-heading" hidden>
-    <div class="result-head">
-      <h2 id="result-heading">Кадры</h2>
-      <button id="toggle-selection" type="button" class="secondary">Снять все</button>
-    </div>
-    <div class="monitor" id="monitor" aria-label="Предпросмотр кадра">
-      <div id="monitor-picture" class="monitor-picture"><img id="active-image" alt="" draggable="false"></div>
-      <div class="timeline" aria-hidden="true"><i id="playhead"></i></div>
-      <div class="monitor-transport">
-        <button id="previous-frame" type="button" aria-label="Предыдущий кадр">‹</button>
-        <p class="monitor-position"><strong id="active-time"></strong><span id="active-number"></span></p>
-        <button id="next-frame" type="button" aria-label="Следующий кадр">›</button>
-      </div>
-    </div>
-    <div class="monitor-actions">
-      <button id="open-frame" type="button" class="secondary">На весь экран</button>
-      <a id="download-active" class="button secondary" href="#" download>Скачать JPG</a>
-    </div>
+    <div class="sheet-head"><h2 id="result-heading">Обзор</h2><button id="options" class="secondary" aria-expanded="false" aria-controls="controls">Параметры</button></div>
+    <div class="sheet-tools"><button id="open-detail">Детально ›</button><button id="toggle-selection">Снять все</button></div>
     <fieldset id="frame-set" aria-label="Выбор кадров для отправки и скачивания">
       <div id="frames" class="frames"></div>
     </fieldset>
@@ -265,20 +203,28 @@
       <p id="zip-status" role="status" aria-live="polite"></p>
       <div class="result-actions">
         <a id="download" class="button secondary" href="#" download="video-frames.zip">Скачать ZIP</a>
-        <button id="send-preview" type="button" hidden>В чат</button>
+        <button id="send-preview" aria-live="polite" type="button" hidden>В чат</button>
         <button id="share" type="button" class="secondary" aria-label="Поделиться ZIP" hidden>Поделиться</button>
       </div>
     </div>
   </section>
-  <dialog id="viewer" aria-labelledby="viewer-heading">
-    <div id="lens"><img id="large-frame" alt="" draggable="false"></div>
-    <div class="viewer-top"><h2 id="viewer-heading">Кадр</h2><button id="close-frame" class="secondary" type="button">Закрыть</button></div>
-    <div class="viewer-bottom">
-      <button id="viewer-prev" class="secondary" type="button" aria-label="Предыдущий кадр">‹</button>
-      <a id="download-frame" class="button secondary" download>Скачать JPG</a>
-      <button id="viewer-next" class="secondary" type="button" aria-label="Следующий кадр">›</button>
+  <template id="detail-template">
+    <div class="studio-panel">
+      <div class="studio-top">
+        <button data-control="back" type="button">‹ Обзор</button>
+        <strong>Детально</strong>
+        <a data-control="save" class="button" download>JPG ↓</a>
+      </div>
+      <div class="studio-bottom">
+        <div class="studio-meta"><time data-control="time"></time><span data-control="counter"></span></div>
+        <div class="strip-window" data-control="strip" aria-label="Лента кадров"><div class="strip-track"></div></div>
+        <div class="studio-keys">
+          <button data-control="compare" type="button" aria-pressed="false" title="Удерживай, чтобы увидеть предыдущий кадр">Удерживай для сравнения</button>
+          <button data-control="select" type="button" aria-pressed="true"></button>
+        </div>
+      </div>
     </div>
-  </dialog>
+  </template>
 </main>
 <script>
   const telegram = window.Telegram?.WebApp;
@@ -310,22 +256,18 @@
   const frameSet = document.querySelector("#frame-set");
   const toggleSelection = document.querySelector("#toggle-selection");
   const previews = document.querySelector("#frames");
-  const monitorPicture = document.querySelector("#monitor-picture");
-  const activeImage = document.querySelector("#active-image");
-  const activeTime = document.querySelector("#active-time");
-  const activeNumber = document.querySelector("#active-number");
-  const previousFrame = document.querySelector("#previous-frame");
-  const nextFrame = document.querySelector("#next-frame");
-  const openFrame = document.querySelector("#open-frame");
-  const downloadActive = document.querySelector("#download-active");
   const sendPreview = document.querySelector("#send-preview");
   const share = document.querySelector("#share");
   const download = document.querySelector("#download");
   const zipStatus = document.querySelector("#zip-status");
-  const viewer = document.querySelector("#viewer");
-  const viewerHeading = document.querySelector("#viewer-heading");
-  const largeFrame = document.querySelector("#large-frame");
-  const downloadFrame = document.querySelector("#download-frame");
+  const optionsButton = document.querySelector("#options");
+  let studio;
+  let activeIndex = 0;
+  optionsButton.onclick = () => {
+    const expanded = form.classList.toggle("expanded");
+    optionsButton.setAttribute("aria-expanded", String(expanded));
+    if (expanded) form.scrollIntoView({block:"start"});
+  };
   const thumbnailCanvas = document.createElement("canvas");
   const previewUrls = [];
   const receipt = document.querySelector("#receipt");
@@ -337,9 +279,6 @@
   let zipFile;
   let zipUrl;
   let zipRequest;
-  let activeUrl;
-  let activeIndex = -1;
-  let gesture;
   let capturedFrames = [];
   let selectedFrames = [];
   let lastSentSelection = "";
@@ -370,7 +309,8 @@
     intervalInput.disabled = locked || byCount;
     countInput.disabled = locked || !byCount;
     mode.disabled = fileInput.disabled = start.disabled = locked;
-    send.disabled = locked || !telegram?.initData;
+    send.disabled = locked || !telegram?.initData || send.dataset.state === "done";
+    optionsButton.disabled = document.querySelector("#open-detail").disabled = locked;
     rangeStart.disabled = rangeEnd.disabled = locked;
     frameSet.disabled = toggleSelection.disabled = locked;
     updateExportActions();
@@ -417,9 +357,15 @@
   function updateExportActions() {
     const empty = selectedFrames.length === 0;
     const count = selectedFrames.length;
-    const noun = count % 10 === 1 && count % 100 !== 11 ? "кадр" :
-      (count % 10 >= 2 && count % 10 <= 4 && !(count % 100 >= 12 && count % 100 <= 14) ? "кадра" : "кадров");
-    sendPreview.textContent = "Отправить " + count + " " + noun;
+    const noun = frameNoun(count);
+    if (!transfer || transfer.direct) {
+      if (!empty && selectionKey() === lastSentSelection) {
+        deliveryButton(sendPreview, "done", count, count);
+      } else {
+        sendPreview.removeAttribute("data-state");
+        sendPreview.textContent = "Отправить " + count + " " + noun;
+      }
+    }
     sendPreview.disabled = busy || Boolean(transfer) || empty || selectionKey() === lastSentSelection;
     share.disabled = busy || empty;
     download.setAttribute("aria-disabled", String(busy || empty));
@@ -461,13 +407,13 @@
   function clearPreview() {
     receipt.hidden = recovery.hidden = true;
     mainFeedback.append(jobFeedback);
-    if (viewer.open) viewer.close();
-    if (activeUrl) URL.revokeObjectURL(activeUrl);
-    activeImage.removeAttribute("src");
-    downloadActive.href = "#";
-    activeUrl = undefined;
-    activeIndex = -1;
-    gesture = undefined;
+    studio?.destroy();
+    activeIndex = 0;
+    form.classList.remove("expanded");
+    optionsButton.setAttribute("aria-expanded", "false");
+    form.append(send);
+    send.removeAttribute("data-state");
+    send.textContent = "Сразу отправить в чат";
     for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url);
     invalidateZip();
     capturedFrames = [];
@@ -487,8 +433,8 @@
 
   form.addEventListener("change", () => {
     if (busy) return;
-    lockControls(false);
     clearPreview();
+    lockControls(false);
   });
 
   function timecode(time) {
@@ -502,139 +448,15 @@
     return "frame_" + String(index + 1).padStart(5, "0") + ".jpg";
   }
 
-  function showFrame(index) {
-    const entry = capturedFrames[index];
-    if (!entry || index === activeIndex) return;
-    capturedFrames[activeIndex]?.button.removeAttribute("aria-current");
-    if (activeUrl) URL.revokeObjectURL(activeUrl);
-    activeIndex = index;
-    activeUrl = URL.createObjectURL(entry.blob);
-    activeImage.src = activeUrl;
-    activeImage.alt = entry.label;
-    activeTime.textContent = entry.timecode;
-    activeNumber.textContent = "Кадр " + (index + 1) + " из " + capturedFrames.length;
-    previousFrame.disabled = index === 0;
-    nextFrame.disabled = index === capturedFrames.length - 1;
-    downloadActive.href = activeUrl;
-    downloadActive.download = entry.name;
-    entry.button.setAttribute("aria-current", "true");
-    document.querySelector("#playhead").style.width = ((index + 1) / capturedFrames.length * 100) + "%";
-    if (viewer.open) updateViewer();
-
-    const strip = previews.getBoundingClientRect();
-    const card = entry.button.getBoundingClientRect();
-    if (card.left < strip.left) {
-      previews.scrollLeft += card.left - strip.left - 4;
-    } else if (card.right > strip.right) {
-      previews.scrollLeft += card.right - strip.right + 4;
-    }
+  function detail(index) {
+    if (studio || busy || transfer || !capturedFrames[index]) return;
+    studio = openStudio(index, capturedFrames, i => {
+      activeIndex = i;
+      studio = undefined;
+      capturedFrames[i]?.button.focus({preventScroll:true});
+    }, updateSelection);
   }
-
-  previousFrame.addEventListener("click", () => showFrame(activeIndex - 1));
-  nextFrame.addEventListener("click", () => showFrame(activeIndex + 1));
-
-  let swipedMonitor = false;
-  monitorPicture.addEventListener("pointerdown", event => {
-    swipedMonitor = false;
-    if (event.pointerType === "touch" && event.isPrimary) {
-      gesture = {id: event.pointerId, x: event.clientX, y: event.clientY};
-    }
-  });
-  monitorPicture.addEventListener("pointercancel", () => { gesture = undefined; });
-  monitorPicture.addEventListener("pointerup", event => {
-    if (!gesture || event.pointerId !== gesture.id) return;
-    const dx = event.clientX - gesture.x;
-    const dy = event.clientY - gesture.y;
-    gesture = undefined;
-    if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      swipedMonitor = true;
-      showFrame(activeIndex + (dx < 0 ? 1 : -1));
-    }
-  });
-
-  const lens = document.querySelector("#lens");
-  const viewerPrev = document.querySelector("#viewer-prev");
-  const viewerNext = document.querySelector("#viewer-next");
-  const pointers = new Map();
-  let zoom = 1, panX = 0, panY = 0;
-  let touchStart, lastPair, wasPinch;
-  function paintZoom() {
-    const limitX = lens.clientWidth * (zoom - 1) / 2;
-    const limitY = lens.clientHeight * (zoom - 1) / 2;
-    panX = Math.max(-limitX, Math.min(limitX, panX));
-    panY = Math.max(-limitY, Math.min(limitY, panY));
-    largeFrame.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")";
-  }
-  function updateViewer() {
-    const entry = capturedFrames[activeIndex];
-    zoom = 1;
-    panX = panY = 0;
-    paintZoom();
-    viewerHeading.textContent = entry.timecode + " · " + (activeIndex + 1) + " из " + capturedFrames.length;
-    largeFrame.src = downloadFrame.href = activeUrl;
-    largeFrame.alt = entry.label;
-    downloadFrame.download = entry.name;
-    viewerPrev.disabled = previousFrame.disabled;
-    viewerNext.disabled = nextFrame.disabled;
-  }
-  function enterViewer() {
-    if (!capturedFrames[activeIndex] || viewer.open) return;
-    viewer.classList.remove("clean");
-    viewer.showModal();
-    updateViewer();
-  }
-  openFrame.addEventListener("click", enterViewer);
-  monitorPicture.addEventListener("click", event => {
-    if (!swipedMonitor) enterViewer();
-    swipedMonitor = false;
-  });
-  viewerPrev.onclick = () => showFrame(activeIndex - 1);
-  viewerNext.onclick = () => showFrame(activeIndex + 1);
-  function pairGeometry() {
-    const [a,b] = pointers.values();
-    return {x:(a.x+b.x)/2, y:(a.y+b.y)/2, distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
-  }
-  lens.addEventListener("pointerdown", e => {
-    lens.setPointerCapture(e.pointerId);
-    const point = {x:e.clientX, y:e.clientY};
-    pointers.set(e.pointerId, point);
-    if (pointers.size === 1) { touchStart = point; wasPinch = false; }
-    if (pointers.size === 2) { wasPinch = true; lastPair = pairGeometry(); }
-  });
-  lens.addEventListener("pointermove", e => {
-    const previous = pointers.get(e.pointerId);
-    if (!previous) return;
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if (pointers.size === 2 && lastPair) {
-      const pair = pairGeometry();
-      const bounds = lens.getBoundingClientRect();
-      const cx = bounds.left + bounds.width/2, cy = bounds.top + bounds.height/2;
-      const next = Math.max(1, Math.min(5, zoom * pair.distance / lastPair.distance));
-      panX = pair.x - cx - (lastPair.x - cx - panX) * next / zoom;
-      panY = pair.y - cy - (lastPair.y - cy - panY) * next / zoom;
-      zoom = next;
-      lastPair = pair;
-    } else if (pointers.size === 1 && zoom > 1) {
-      panX += e.clientX - previous.x;
-      panY += e.clientY - previous.y;
-    }
-    paintZoom();
-  });
-  function lift(e) {
-    if (!pointers.delete(e.pointerId)) return;
-    lastPair = pointers.size === 2 ? pairGeometry() : undefined;
-    if (e.type === "pointercancel") wasPinch = true;
-    if (pointers.size || wasPinch || !touchStart) return;
-    const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
-    if (Math.hypot(dx,dy) < 10) viewer.classList.toggle("clean");
-    else if (zoom === 1 && Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)*1.3) showFrame(activeIndex + (dx < 0 ? 1 : -1));
-  }
-  lens.addEventListener("pointerup", lift);
-  lens.addEventListener("pointercancel", lift);
-  viewer.addEventListener("keydown", e => {
-    if (e.key === "ArrowLeft") showFrame(activeIndex - 1);
-    if (e.key === "ArrowRight") showFrame(activeIndex + 1);
-  });
+  document.querySelector("#open-detail").onclick = () => detail(activeIndex);
 
   async function addPreview(entry, index, time) {
     const context = thumbnailCanvas.getContext("2d", {alpha: false});
@@ -643,7 +465,11 @@
     const thumbnail = await new Promise(resolve => thumbnailCanvas.toBlob(resolve, "image/jpeg", 0.76));
     if (!thumbnail) throw new Error("Не удалось сохранить миниатюру.");
     const url = URL.createObjectURL(thumbnail);
-    previewUrls.push(url);
+    entry.thumb = url;
+    entry.fullUrl = URL.createObjectURL(entry.blob);
+    entry.width = canvas.width;
+    entry.height = canvas.height;
+    previewUrls.push(url, entry.fullUrl);
     const timestamp = timecode(time);
     const label = "Кадр " + (index + 1) + ", " + timestamp;
     const item = document.createElement("button");
@@ -657,7 +483,7 @@
     const caption = document.createElement("span");
     caption.textContent = timestamp;
     item.append(image, caption);
-    item.addEventListener("click", () => showFrame(index));
+    item.addEventListener("click", () => detail(index));
     const check = document.createElement("input");
     check.type = "checkbox";
     check.checked = true;
@@ -675,12 +501,6 @@
     entry.timecode = timestamp;
     previews.append(card);
   }
-
-  viewer.addEventListener("close", () => {
-    largeFrame.removeAttribute("src");
-    downloadFrame.removeAttribute("href");
-  });
-  document.querySelector("#close-frame").addEventListener("click", () => viewer.close());
 
   share.addEventListener("click", async () => {
     if (busy || !selectedFrames.length) return;
@@ -911,7 +731,39 @@
     };
   }
 
+  function frameNoun(n) {
+    const unit = n % 10, tail = n % 100;
+    if (unit === 1 && tail !== 11) return "кадр";
+    return unit >= 2 && unit <= 4 && (tail < 12 || tail > 14) ? "кадра" : "кадров";
+  }
+  function deliveryButton(button, state, sent, total) {
+    if (button.dataset.state !== state) {
+      button.replaceChildren();
+      button.dataset.state = state;
+      if (state === "sending") {
+        const stack = document.createElement("span");
+        stack.dataset.stack = "";
+        stack.setAttribute("aria-hidden", "true");
+        button.append(stack);
+      }
+      button.append(document.createElement("span"));
+    }
+    button.style.setProperty("--sent", sent / total);
+    button.lastElementChild.textContent = state === "done"
+      ? "✓ " + total + " " + frameNoun(total) + " в чате" : sent + " из " + total;
+  }
+  function stackImage(url) {
+    const button = transfer.direct ? send : sendPreview;
+    const stack = button.querySelector("[data-stack]");
+    if (!stack || stack.children.length >= 3) return;
+    const image = new Image();
+    image.style.setProperty("--n", stack.children.length);
+    image.alt = "";
+    image.src = url;
+    stack.append(image);
+  }
   function updateReceipt() {
+    deliveryButton(transfer.direct ? send : sendPreview, "sending", transfer.sent, transfer.total);
     progress.max = transfer.total;
     progress.value = transfer.sent;
     receipt.hidden = progress.hidden = false;
@@ -919,9 +771,12 @@
   }
 
   async function sendSeries(total, getFrame, direct) {
-    if (!transfer) transfer = {total, sent: 0, uncertain: 0, direct};
+    const starting = !transfer;
+    if (starting) transfer = {total, sent: 0, uncertain: 0, direct};
+    if (direct) jobFeedback.prepend(send);
     recovery.hidden = true;
     updateReceipt();
+    if (starting && !direct) selectedFrames.slice(0, 3).forEach(frame => stackImage(frame.thumb));
     let batch = [], bytes = 0;
     async function flush() {
       const first = transfer.sent + 1;
@@ -934,6 +789,11 @@
     }
     for (let index = transfer.sent; index < total; index++) {
       const frame = await getFrame(index);
+      if (direct && index < 3 && send.querySelector("[data-stack]").children.length === index) {
+        const url = URL.createObjectURL(frame);
+        previewUrls.push(url);
+        stackImage(url);
+      }
       if (bytes + frame.size > maxAlbumBytes) await flush();
       batch.push(frame);
       bytes += frame.size;
@@ -945,7 +805,11 @@
 
   function finishTransfer() {
     const delivered = transfer.sent;
-    if (!transfer.direct) lastSentSelection = selectionKey();
+    if (transfer.direct) {
+      deliveryButton(send, "done", delivered, delivered);
+      form.append(send);
+    }
+    else lastSentSelection = selectionKey();
     transfer = undefined;
     recovery.hidden = true;
     close.hidden = false;
@@ -987,6 +851,11 @@
     if (busy || !transfer) return;
     status.textContent = "Отправка завершена. Подтверждено " + transfer.sent + " из " + transfer.total + ".";
     receipt.hidden = progress.hidden = recovery.hidden = true;
+    if (transfer.direct) {
+      form.append(send);
+      send.removeAttribute("data-state");
+      send.textContent = "Сразу отправить в чат";
+    }
     transfer = undefined;
     lockControls(false);
   };
@@ -1066,7 +935,6 @@
         return;
       }
 
-      monitorPicture.style.setProperty("--frame-ratio", canvas.width + " / " + canvas.height);
       const thumbnailScale = Math.min(1, 260 / Math.max(canvas.width, canvas.height));
       thumbnailCanvas.width = Math.max(1, Math.round(canvas.width * thumbnailScale));
       thumbnailCanvas.height = Math.max(1, Math.round(canvas.height * thumbnailScale));
@@ -1094,7 +962,7 @@
       status.textContent = "";
       progress.hidden = true;
       result.hidden = false;
-      showFrame(0);
+      activeIndex = 0;
       result.scrollIntoView({block: "start"});
     } catch (error) {
       if (!directSend) clearPreview();
