@@ -3,17 +3,24 @@ import hmac
 import json
 import logging
 import signal
+import shutil
+import tempfile
 import time
+from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 from urllib.parse import parse_qsl
+from typing import Callable, TYPE_CHECKING
 
 from telegram import InputFile, InputMediaPhoto, Update
 from telegram.error import RetryAfter, TelegramError
 from telegram.ext import Application
 from tornado.httpserver import HTTPServer
 from tornado.web import Application as WebApplication
-from tornado.web import RequestHandler
+from tornado.web import HTTPError, RequestHandler, stream_request_body
+
+if TYPE_CHECKING:
+    from bot import FramesBot
 
 MAX_REQUEST_BYTES = 8_000_000
 MAX_PHOTO_BYTES = 2_000_000
@@ -136,6 +143,113 @@ class Health(RequestHandler):
         self.write("OK")
 
 
+@stream_request_body
+class SharedVideoUpload(RequestHandler):
+    def initialize(self) -> None:
+        self.temp = None
+        self.file = None
+        self.reserved = False
+        self.received = 0
+
+    def write_error(self, status_code: int, **kwargs) -> None:
+        error = kwargs.get("exc_info")
+        reason = error[1].reason if error and isinstance(error[1], HTTPError) else None
+        self.set_header("Content-Type", "text/plain; charset=UTF-8")
+        self.finish(reason or "Не удалось принять видео.")
+
+    def prepare(self) -> None:
+        if self.request.method != "PUT":
+            raise HTTPError(405, reason="Для загрузки видео нужен метод PUT.")
+        self.frames_bot = self.settings["frames_bot"]
+        key = self.request.headers.get("X-Wooster-Key", "")
+        if not self.frames_bot or not self.frames_bot.share_key:
+            raise HTTPError(404, reason="Импорт с iPhone пока не настроен.")
+        if not hmac.compare_digest(key.encode(), self.frames_bot.share_key.encode()):
+            raise HTTPError(401, reason="Проверь ключ X-Wooster-Key из команды /sharekey.")
+
+        self.limit = self.settings["share_max_bytes"]
+        length_header = self.request.headers.get("Content-Length")
+        try:
+            length = int(length_header) if length_header is not None else None
+        except ValueError:
+            raise HTTPError(400, reason="Размер файла указан неверно.") from None
+        if length is not None and not 0 < length <= self.limit:
+            raise HTTPError(413, reason="Выбери видео размером до 600 МБ.")
+        if self.request.headers.get("Content-Encoding", "identity").lower() != "identity":
+            raise HTTPError(415, reason="Передай исходный файл без дополнительного сжатия.")
+        media_type = self.request.headers.get("Content-Type", "").partition(";")[0].strip().lower()
+        if media_type and not media_type.startswith("video/") and media_type != "application/octet-stream":
+            raise HTTPError(415, reason="Выбери тип тела запроса «Файл» и передай видео.")
+        try:
+            self.interval = self.settings["parse_interval"](self.request.headers.get("X-Wooster-Interval", "2"))
+        except ValueError:
+            raise HTTPError(400, reason="Укажи интервал от 0,1 до 86400 секунд.") from None
+
+        if not self.frames_bot.reserve_job():
+            raise HTTPError(409, reason="Wooster уже обрабатывает другое видео.")
+        self.reserved = True
+        try:
+            incoming_bytes = self.limit if length is None else length
+            free = shutil.disk_usage(tempfile.gettempdir()).free
+            if free < incoming_bytes + 128 * 1024 * 1024:
+                raise HTTPError(507, reason="На сервере мало свободного места для видео.")
+            self.temp = tempfile.TemporaryDirectory(prefix="wooster-share-")
+            self.file = (Path(self.temp.name) / "video").open("xb")
+        except OSError:
+            raise HTTPError(507, reason="Не удалось открыть временное хранилище.") from None
+
+        self.request.connection.set_max_body_size(self.limit)
+        self.request.connection.set_body_timeout(600)
+
+    def data_received(self, chunk: bytes) -> None:
+        self.received += len(chunk)
+        if self.received > self.limit:
+            raise HTTPError(413, reason="Выбери видео размером до 600 МБ.")
+        try:
+            self.file.write(chunk)
+        except OSError:
+            raise HTTPError(507, reason="На сервере не хватило места для видео.") from None
+
+    def put(self) -> None:
+        if not self.received:
+            raise HTTPError(400, reason="Команда не передала видеофайл.")
+        try:
+            self.file.close()
+        except OSError:
+            raise HTTPError(507, reason="Не удалось сохранить временный файл.") from None
+        self.file = None
+        app = self.settings["telegram_app"]
+        app.create_task(self.frames_bot.process_shared_video(app.bot, self.temp, self.interval))
+        self.temp = None
+        self.reserved = False
+        self.set_status(202)
+        self.set_header("Content-Type", "text/plain; charset=UTF-8")
+        self.write("Видео получено. Wooster пришлёт кадры в чат Telegram.")
+
+    def cleanup(self) -> None:
+        try:
+            try:
+                if self.file is not None:
+                    self.file.close()
+            finally:
+                if self.temp is not None:
+                    self.temp.cleanup()
+        except OSError as error:
+            logger.warning("iPhone video upload cleanup failed (%s)", type(error).__name__)
+        finally:
+            self.file = self.temp = None
+            if self.reserved:
+                self.frames_bot.busy = False
+                self.reserved = False
+
+    def on_finish(self) -> None:
+        self.cleanup()
+
+    def on_connection_close(self) -> None:
+        super().on_connection_close()
+        self.cleanup()
+
+
 class MiniAppPage(RequestHandler):
     def get(self) -> None:
         self.set_header("Content-Type", "text/html; charset=UTF-8")
@@ -151,13 +265,15 @@ class MiniAppPage(RequestHandler):
 
 
 def make_web_app(
-    app: Application, token: str, allowed_user: int | None, album_size: int, max_frames: int
+    app: Application, token: str, allowed_user: int | None, album_size: int, max_frames: int,
+    frames_bot: "FramesBot", share_max_bytes: int, parse_interval: Callable[[str], Fraction],
 ) -> WebApplication:
     return WebApplication(
         [
             (r"/", Health),
             (r"/telegram", TelegramWebhook),
             (r"/app/frames", PhotoUpload),
+            (r"/app/import", SharedVideoUpload),
             (r"/app", MiniAppPage),
         ],
         telegram_app=app,
@@ -166,14 +282,20 @@ def make_web_app(
         allowed_user=allowed_user,
         album_size=album_size,
         max_frames=max_frames,
+        frames_bot=frames_bot,
+        share_max_bytes=share_max_bytes,
+        parse_interval=parse_interval,
         sending=set(),
     )
 
 
 async def serve(
-    app: Application, token: str, public_url: str, port: int, allowed_user: int | None, album_size: int, max_frames: int
+    app: Application, token: str, public_url: str, port: int, allowed_user: int | None,
+    album_size: int, max_frames: int, frames_bot: "FramesBot", share_max_bytes: int,
+    parse_interval: Callable[[str], Fraction],
 ) -> None:
-    web_app = make_web_app(app, token, allowed_user, album_size, max_frames)
+    web_app = make_web_app(app, token, allowed_user, album_size, max_frames,
+                           frames_bot, share_max_bytes, parse_interval)
     server = HTTPServer(web_app, max_body_size=MAX_REQUEST_BYTES, max_buffer_size=MAX_REQUEST_BYTES)
     stopped = asyncio.Event()
     loop = asyncio.get_running_loop()

@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import logging
 import os
 import re
@@ -9,7 +10,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Message, Update, WebAppInfo
+from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Message, Update, WebAppInfo
 from telegram.error import RetryAfter, TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
@@ -17,6 +18,7 @@ MAX_VIDEO_BYTES = 20_000_000
 LOCAL_MAX_VIDEO_BYTES = 2_000_000_000
 ALBUM_SIZE = 10
 MAX_FRAMES = 500
+SHARE_MAX_VIDEO_BYTES = 600 * 1024 * 1024
 FFMPEG_TIMEOUT_SECONDS = 180
 LOCAL_FFMPEG_TIMEOUT_SECONDS = 600
 LOCAL_DOWNLOAD_TIMEOUT_SECONDS = 900
@@ -28,6 +30,11 @@ logger = logging.getLogger(__name__)
 
 class VideoError(Exception):
     """A video processing error whose message can be shown in chat."""
+
+
+class AlbumDeliveryError(Exception):
+    def __init__(self, sent: int) -> None:
+        self.sent = sent
 
 
 def parse_interval(text: str) -> Fraction:
@@ -103,10 +110,32 @@ async def send_photo_batch(message: Message, frames: list[Path], caption: str) -
             await asyncio.sleep(delay + 0.5)
 
 
+async def deliver_frames(message: Message, frames: list[Path]) -> None:
+    sent = 0
+    try:
+        for offset in range(0, len(frames), ALBUM_SIZE):
+            if offset:
+                await asyncio.sleep(1)
+            batch = frames[offset:offset + ALBUM_SIZE]
+            end = offset + len(batch)
+            caption = (f"Кадр {end} из {len(frames)}." if len(batch) == 1
+                       else f"Кадры {offset + 1}–{end} из {len(frames)}.")
+            await send_photo_batch(message, batch, caption)
+            sent = end
+    except (OSError, TelegramError) as error:
+        raise AlbumDeliveryError(sent) from error
+
+
 class FramesBot:
-    def __init__(self, allowed_user: int | None, local_api: bool, public_url: str = "") -> None:
+    def __init__(
+        self, allowed_user: int | None, local_api: bool, public_url: str = "",
+        share_user: int | None = None, share_key: str = "",
+    ) -> None:
         self.allowed_user = allowed_user
         self.local_api = local_api
+        self.share_user = share_user
+        self.share_key = share_key
+        self.share_url = f"{public_url}/app/import" if share_key else ""
         self.max_video_bytes = LOCAL_MAX_VIDEO_BYTES if local_api else MAX_VIDEO_BYTES
         self.video_limit_label = "2 ГБ" if local_api else "20 МБ"
         self.large_video_button = (
@@ -134,6 +163,25 @@ class FramesBot:
 
     async def user_id(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await update.effective_message.reply_text(f"Твой Telegram ID: {update.effective_user.id}")
+
+    async def show_share_key(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        if not self.share_key or update.effective_user.id != self.share_user or not await self.authorized(update):
+            return
+        await update.effective_message.reply_text(
+            "В iPhone «Команды» выбери PUT, тело «Файл» и передай «Вход команды». "
+            "Ключ вставь в заголовок X-Wooster-Key.",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("Копировать адрес загрузки", copy_text=CopyTextButton(self.share_url))],
+                [InlineKeyboardButton("Копировать личный ключ", copy_text=CopyTextButton(self.share_key))],
+            ]),
+            protect_content=True,
+        )
+
+    def reserve_job(self) -> bool:
+        if self.busy:
+            return False
+        self.busy = True
+        return True
 
     async def cancel(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if await self.authorized(update):
@@ -174,18 +222,16 @@ class FramesBot:
         except ValueError:
             await message.reply_text(INTERVAL_HINT)
             return
-        if self.busy:
+        if not self.reserve_job():
             await message.reply_text("Сейчас обрабатываю другое видео. Повтори интервал чуть позже.")
             return
 
-        self.busy = True
         context.user_data.pop("pending_video")
         context.application.create_task(self.process_video(message, context, file_id, interval), update=update)
 
     async def process_video(
         self, message: Message, context: ContextTypes.DEFAULT_TYPE, file_id: str, interval: Fraction
     ) -> None:
-        sent = 0
         try:
             await message.reply_text("Обрабатываю видео…")
             with tempfile.TemporaryDirectory(prefix="telegram-frames-") as temp:
@@ -205,28 +251,38 @@ class FramesBot:
 
                 processing_timeout = LOCAL_FFMPEG_TIMEOUT_SECONDS if self.local_api else FFMPEG_TIMEOUT_SECONDS
                 frames = await extract_frames(source, directory, interval, timeout_seconds=processing_timeout)
-                for offset in range(0, len(frames), ALBUM_SIZE):
-                    if offset:
-                        await asyncio.sleep(1)
-                    batch = frames[offset:offset + ALBUM_SIZE]
-                    end = offset + len(batch)
-                    caption = f"Кадры {offset + 1}–{end} из {len(frames)}."
-                    if len(batch) == 1:
-                        caption = f"Кадр {end} из {len(frames)}."
-                    await send_photo_batch(message, batch, caption)
-                    sent += len(batch)
+                await deliver_frames(message, frames)
         except VideoError as error:
             context.user_data.setdefault("pending_video", file_id)
             await message.reply_text(str(error))
-        except (OSError, TelegramError) as error:
+        except (OSError, TelegramError, AlbumDeliveryError) as error:
             logger.warning("Video job failed (%s)", type(error).__name__)
-            if sent:
-                await message.reply_text(f"Удалось отправить {sent} кадров. Отправка остальных прервалась.")
+            if isinstance(error, AlbumDeliveryError) and error.sent:
+                await message.reply_text(f"Удалось отправить {error.sent} кадров. Отправка остальных прервалась.")
             else:
                 context.user_data.setdefault("pending_video", file_id)
                 await message.reply_text("Не удалось скачать видео или отправить кадры. Повтори интервал чуть позже.")
         finally:
             self.busy = False
+
+    async def process_shared_video(self, bot, temp: tempfile.TemporaryDirectory, interval: Fraction) -> None:
+        try:
+            message = await bot.send_message(self.share_user, "Видео получено с iPhone. Подготавливаю кадры…")
+            directory = Path(temp.name)
+            frames = await extract_frames(directory / "video", directory, interval, LOCAL_FFMPEG_TIMEOUT_SECONDS)
+            await deliver_frames(message, frames)
+        except VideoError as error:
+            await bot.send_message(self.share_user, str(error))
+        except (OSError, TelegramError, AlbumDeliveryError) as error:
+            logger.warning("iPhone video job failed (%s)", type(error).__name__)
+            if isinstance(error, AlbumDeliveryError) and error.sent:
+                feedback = f"Удалось отправить {error.sent} кадров. Отправка остальных прервалась."
+            else:
+                feedback = "Не удалось обработать видео или отправить кадры. Попробуй ещё раз."
+            await bot.send_message(self.share_user, feedback)
+        finally:
+            self.busy = False
+            temp.cleanup()
 
     def video_size_error(self) -> str:
         if self.large_video_button:
@@ -253,8 +309,19 @@ def main() -> None:
         raise SystemExit("TELEGRAM_USER_ID должен содержать числовой ID пользователя.")
     local_api_url = os.getenv("TELEGRAM_LOCAL_API_URL", "").strip().rstrip("/")
     public_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    share_user = os.getenv("TELEGRAM_SHARE_USER_ID", "").strip()
+    if share_user and not re.fullmatch(r"[1-9][0-9]*", share_user):
+        raise SystemExit("TELEGRAM_SHARE_USER_ID должен содержать числовой ID пользователя.")
     allowed_user_id = int(allowed_user) if allowed_user else None
-    frames_bot = FramesBot(allowed_user_id, local_api=bool(local_api_url), public_url=public_url)
+    share_user_id = int(share_user) if public_url and share_user else None
+    if allowed_user_id is not None and share_user_id != allowed_user_id:
+        share_user_id = None
+    share_key = ""
+    if share_user_id is not None:
+        key_scope = f"wooster-ios-upload:v1:{share_user_id}".encode()
+        share_key = hmac.digest(token.encode(), key_scope, "sha256").hex()
+    frames_bot = FramesBot(allowed_user_id, local_api=bool(local_api_url), public_url=public_url,
+                           share_user=share_user_id, share_key=share_key)
     builder = Application.builder().token(token).media_write_timeout(120)
     if local_api_url:
         builder.base_url(f"{local_api_url}/bot").base_file_url(f"{local_api_url}/file/bot").local_mode(True)
@@ -262,6 +329,8 @@ def main() -> None:
     private_chat = filters.ChatType.PRIVATE
     application.add_handler(CommandHandler("start", frames_bot.start, filters=private_chat))
     application.add_handler(CommandHandler("id", frames_bot.user_id, filters=private_chat))
+    if share_user_id:
+        application.add_handler(CommandHandler("sharekey", frames_bot.show_share_key, filters=private_chat))
     application.add_handler(CommandHandler("cancel", frames_bot.cancel, filters=private_chat))
     application.add_handler(
         MessageHandler(private_chat & (filters.VIDEO | filters.Document.ALL), frames_bot.receive_video)
@@ -275,7 +344,8 @@ def main() -> None:
             from miniapp import serve
 
             port = int(os.getenv("PORT", "10000"))
-            asyncio.run(serve(application, token, public_url, port, allowed_user_id, ALBUM_SIZE, MAX_FRAMES))
+            asyncio.run(serve(application, token, public_url, port, allowed_user_id, ALBUM_SIZE, MAX_FRAMES,
+                              frames_bot, SHARE_MAX_VIDEO_BYTES, parse_interval))
         else:
             application.run_polling(allowed_updates=["message"], bootstrap_retries=3 if local_api_url else 0)
     except TelegramError as error:
