@@ -122,6 +122,7 @@
     .export-bar { max-height: 51dvh; overflow-y: auto; box-shadow: 0 -7px 22px #09070375; }
     .result-actions { flex-wrap: wrap; }
     #send-preview { flex: 1 0 100%; order: -1; }
+    #remote-status { white-space: pre-line; }
     #receipt { font: 600 .93rem var(--mono); color: var(--accent); }
     #recovery { display: grid; gap: 6px; }
     .export-bar:has(#receipt:not([hidden])) #result-count { display: none; }
@@ -1316,7 +1317,7 @@
       remoteProgress.value = job.sent;
       remoteStatus.textContent = "В Telegram · " + job.sent + " из " + job.count;
     } else if (job.state === "done") {
-      remoteStatus.textContent = "В чате · " + job.sent + " " + frameNoun(job.sent);
+      remoteStatus.textContent = job.summary || "В чате · " + job.sent + " " + frameNoun(job.sent);
     } else {
       remoteStatus.textContent = job.error;
     }

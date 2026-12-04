@@ -214,6 +214,7 @@ class SharedVideoUpload(RequestHandler):
         self.file = None
         self.reserved = False
         self.received = 0
+        self.intake_started = time.perf_counter()
 
     def write_error(self, status_code: int, **kwargs) -> None:
         error = kwargs.get("exc_info")
@@ -289,7 +290,10 @@ class SharedVideoUpload(RequestHandler):
             raise HTTPError(507, reason="Не удалось сохранить временный файл.") from None
         self.file = None
         app = self.settings["telegram_app"]
-        app.create_task(self.frames_bot.process_shared_video(app.bot, self.temp, self.interval, self.count))
+        app.create_task(self.frames_bot.process_shared_video(
+            app.bot, self.temp, self.interval, self.count,
+            intake_seconds=time.perf_counter() - self.intake_started,
+        ))
         self.temp = None
         self.reserved = False
         self.set_status(202)

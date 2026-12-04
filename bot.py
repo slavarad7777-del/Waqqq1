@@ -10,6 +10,7 @@ from contextlib import ExitStack
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
+from time import perf_counter
 
 from telegram import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Message, Update, WebAppInfo
 from telegram.error import RetryAfter, TelegramError
@@ -166,6 +167,38 @@ async def deliver_frames(message: Message, frames: list[Path], progress: dict | 
         raise AlbumDeliveryError(sent) from error
 
 
+def video_job_summary(file_bytes: int, frames: int, intake: float, extraction: float, delivery: float) -> str:
+    def seconds(elapsed: float) -> str:
+        value = f"{elapsed:.1f}".replace(".", ",")
+        return f"{value} с"
+
+    size = f"{file_bytes / 1_000_000:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    return "\n".join((
+        f"Видео обработано · {size} МБ",
+        f"Кадры в чате · {frames}",
+        f"Приём файла · {seconds(intake)}",
+        f"Извлечение · {seconds(extraction)}",
+        f"Отправка в Telegram · {seconds(delivery)}",
+    ))
+
+
+async def show_job_summary(message: Message, summary: str) -> None:
+    try:
+        try:
+            await message.edit_text(summary)
+        except RetryAfter as error:
+            delay = error.retry_after
+            if not isinstance(delay, int):
+                delay = delay.total_seconds()
+            if delay > 60:
+                raise
+            await asyncio.sleep(delay + 0.5)
+            await message.edit_text(summary)
+    except TelegramError as error:
+        # Keep the completed delivery result if the status edit fails.
+        logger.warning("Video job status update failed (%s)", type(error).__name__)
+
+
 class FramesBot:
     def __init__(
         self, allowed_user: int | None, local_api: bool, public_url: str = "",
@@ -307,15 +340,23 @@ class FramesBot:
 
     async def process_shared_video(
         self, bot, temp: tempfile.TemporaryDirectory, interval: Fraction, count: int | None = None,
+        *, intake_seconds: float,
     ) -> None:
         try:
             message = await bot.send_message(self.share_user, "Видео получено с iPhone. Подготавливаю кадры…")
             directory = Path(temp.name)
             source = directory / "video"
+            file_bytes = source.stat().st_size
+            extract_started = perf_counter()
             frames = await extract_by_count(source, directory, count) if count else (
                 await extract_frames(source, directory, interval, LOCAL_FFMPEG_TIMEOUT_SECONDS)
             )
+            extract_ended = perf_counter()
             await deliver_frames(message, frames)
+            summary = video_job_summary(
+                file_bytes, len(frames), intake_seconds, extract_ended - extract_started, perf_counter() - extract_ended,
+            )
+            await show_job_summary(message, summary)
         except VideoError as error:
             await bot.send_message(self.share_user, str(error))
         except (OSError, TelegramError, AlbumDeliveryError) as error:
@@ -335,13 +376,22 @@ class FramesBot:
             with tempfile.TemporaryDirectory(prefix="wooster-url-") as temp:
                 directory = Path(temp)
                 source = directory / "video"
+                download_started = perf_counter()
                 await asyncio.wait_for(download_video(url, source, limit, job), timeout=720)
+                extract_started = perf_counter()
                 job["state"] = "extract"
                 frames = await extract_by_count(source, directory, job["count"])
+                extract_ended = perf_counter()
                 job["state"] = "send"
                 message = await bot.send_message(user_id, "Видео по ссылке обработано. Отправляю кадры…")
+                delivery_started = perf_counter()
                 await deliver_frames(message, frames, job)
-            job["state"] = "done"
+                summary = video_job_summary(
+                    job["bytes"], len(frames), extract_started - download_started, extract_ended - extract_started,
+                    perf_counter() - delivery_started,
+                )
+            job.update(state="done", summary=summary)
+            await show_job_summary(message, summary)
         except (RemoteVideoError, VideoError) as error:
             job.update(state="error", error=str(error))
         except AlbumDeliveryError as error:
