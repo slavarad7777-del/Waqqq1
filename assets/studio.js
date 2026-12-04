@@ -7,6 +7,8 @@ function openStudio(index, frames, onReturn, onSelection) {
   const time = control("time");
   const counter = control("counter");
   const compare = control("compare");
+  const back = control("back");
+  back.disabled = true;
   const select = control("select");
   const save = control("save");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -81,12 +83,14 @@ function openStudio(index, frames, onReturn, onSelection) {
   };
   compare.onkeyup = e => { if (e.key === " " || e.key === "Enter") endCompare(); };
   compare.onblur = endCompare;
-  control("back").onclick = () => gallery.close();
+  back.onclick = () => gallery.close();
+  gallery.on("openingAnimationEnd", () => { back.disabled = false; });
   function sync() {
     endCompare();
     const i = gallery.currIndex, frame = frames[i];
     counter.textContent = String(i + 1).padStart(2, "0") + " / " + frames.length;
     compare.disabled = i === 0;
+    select.disabled = frame.checkbox.disabled;
     select.setAttribute("aria-pressed", String(frame.checkbox.checked));
     select.textContent = frame.checkbox.checked ? "✓ Выбран" : "Выбрать";
     save.href = frame.fullUrl;

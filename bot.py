@@ -1,5 +1,6 @@
 import asyncio
 import hmac
+import json
 import logging
 import os
 import re
@@ -18,7 +19,7 @@ MAX_VIDEO_BYTES = 20_000_000
 LOCAL_MAX_VIDEO_BYTES = 2_000_000_000
 ALBUM_SIZE = 10
 MAX_FRAMES = 500
-SHARE_MAX_VIDEO_BYTES = 600 * 1024 * 1024
+SHARE_MAX_VIDEO_BYTES = 600_000_000
 FFMPEG_TIMEOUT_SECONDS = 180
 LOCAL_FFMPEG_TIMEOUT_SECONDS = 600
 LOCAL_DOWNLOAD_TIMEOUT_SECONDS = 900
@@ -48,12 +49,14 @@ def parse_interval(text: str) -> Fraction:
 
 
 async def extract_frames(
-    source: Path, directory: Path, interval: Fraction, timeout_seconds: int = FFMPEG_TIMEOUT_SECONDS
+    source: Path, directory: Path, interval: Fraction, timeout_seconds: int = FFMPEG_TIMEOUT_SECONDS,
+    count: int | None = None,
 ) -> list[Path]:
     # A frame belongs to the first sampling point at or after its input timestamp.
     fps = f"{interval.denominator}/{interval.numerator}"
+    padding = f"tpad=stop_mode=clone:stop_duration={min(float(interval) * 2, 3600):.6f}," if count else ""
     video_filter = (
-        f"fps={fps}:start_time=0:round=up,"
+        f"{padding}fps={fps}:start_time=0:round=up,"
         "scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease,"
         "pad=w='max(iw,ceil(ih/19))':h='max(ih,ceil(iw/19))':x='(ow-iw)/2':y='(oh-ih)/2',setsar=1"
     )
@@ -63,7 +66,7 @@ async def extract_frames(
         "-protocol_whitelist", "file", "-format_whitelist", VIDEO_FORMATS,
         "-threads", "2", "-i", str(source), "-map", "0:V:0",
         "-filter_threads", "2", "-vf", video_filter,
-        "-frames:v", str(MAX_FRAMES + 1), "-threads", "2",
+        "-frames:v", str(count or MAX_FRAMES + 1), "-threads", "2",
         "-q:v", "2", str(directory / "frame_%05d.jpg"),
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
@@ -86,7 +89,44 @@ async def extract_frames(
         raise VideoError("Не удалось прочитать видео. Попробуй прислать его в формате MP4.")
     if len(frames) > MAX_FRAMES:
         raise VideoError(f"Получилось больше {MAX_FRAMES} кадров. Укажи интервал побольше.")
+    if count is not None and len(frames) != count:
+        raise VideoError("Не удалось получить запрошенное количество кадров из этого ролика.")
     return frames
+
+
+async def extract_by_count(source: Path, directory: Path, count: int) -> list[Path]:
+    process = await asyncio.create_subprocess_exec(
+        "ffprobe", "-v", "error", "-protocol_whitelist", "file",
+        "-format_whitelist", VIDEO_FORMATS, "-select_streams", "V:0",
+        "-show_entries", "stream=duration:format=duration", "-of", "json", str(source),
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(), timeout=30)
+    except (TimeoutError, asyncio.CancelledError) as error:
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+        await process.wait()
+        if isinstance(error, asyncio.CancelledError):
+            raise
+        raise VideoError("Не удалось определить длительность видео.") from None
+    try:
+        info = json.loads(output)
+        stream = info["streams"][0]
+        if process.returncode:
+            raise ValueError
+        value = stream.get("duration") or "N/A"
+        if value == "N/A":
+            value = info["format"]["duration"]
+        duration = Fraction(value).limit_denominator(1_000_000)
+        if duration <= 0 or duration > 86400:
+            raise ValueError
+    except (IndexError, KeyError, TypeError, ValueError, ZeroDivisionError):
+        raise VideoError("Не удалось определить длительность видео.") from None
+    return await extract_frames(source, directory, duration / count, LOCAL_FFMPEG_TIMEOUT_SECONDS, count=count)
 
 
 async def send_photo_batch(message: Message, frames: list[Path], caption: str) -> None:
@@ -110,18 +150,18 @@ async def send_photo_batch(message: Message, frames: list[Path], caption: str) -
             await asyncio.sleep(delay + 0.5)
 
 
-async def deliver_frames(message: Message, frames: list[Path]) -> None:
+async def deliver_frames(message: Message, frames: list[Path], progress: dict | None = None) -> None:
     sent = 0
     try:
         for offset in range(0, len(frames), ALBUM_SIZE):
-            if offset:
-                await asyncio.sleep(1)
             batch = frames[offset:offset + ALBUM_SIZE]
             end = offset + len(batch)
             caption = (f"Кадр {end} из {len(frames)}." if len(batch) == 1
                        else f"Кадры {offset + 1}–{end} из {len(frames)}.")
             await send_photo_batch(message, batch, caption)
             sent = end
+            if progress is not None:
+                progress["sent"] = sent
     except (OSError, TelegramError) as error:
         raise AlbumDeliveryError(sent) from error
 
@@ -265,11 +305,16 @@ class FramesBot:
         finally:
             self.busy = False
 
-    async def process_shared_video(self, bot, temp: tempfile.TemporaryDirectory, interval: Fraction) -> None:
+    async def process_shared_video(
+        self, bot, temp: tempfile.TemporaryDirectory, interval: Fraction, count: int | None = None,
+    ) -> None:
         try:
             message = await bot.send_message(self.share_user, "Видео получено с iPhone. Подготавливаю кадры…")
             directory = Path(temp.name)
-            frames = await extract_frames(directory / "video", directory, interval, LOCAL_FFMPEG_TIMEOUT_SECONDS)
+            source = directory / "video"
+            frames = await extract_by_count(source, directory, count) if count else (
+                await extract_frames(source, directory, interval, LOCAL_FFMPEG_TIMEOUT_SECONDS)
+            )
             await deliver_frames(message, frames)
         except VideoError as error:
             await bot.send_message(self.share_user, str(error))
@@ -283,6 +328,30 @@ class FramesBot:
         finally:
             self.busy = False
             temp.cleanup()
+
+    async def process_remote_video(self, bot, user_id: int, url: str, limit: int, job: dict) -> None:
+        from remote_video import RemoteVideoError, download_video
+        try:
+            with tempfile.TemporaryDirectory(prefix="wooster-url-") as temp:
+                directory = Path(temp)
+                source = directory / "video"
+                await asyncio.wait_for(download_video(url, source, limit, job), timeout=720)
+                job["state"] = "extract"
+                frames = await extract_by_count(source, directory, job["count"])
+                job["state"] = "send"
+                message = await bot.send_message(user_id, "Видео по ссылке обработано. Отправляю кадры…")
+                await deliver_frames(message, frames, job)
+            job["state"] = "done"
+        except (RemoteVideoError, VideoError) as error:
+            job.update(state="error", error=str(error))
+        except AlbumDeliveryError as error:
+            job.update(state="error", error=f"Telegram подтвердил {error.sent} кадров. Проверь чат перед повтором.")
+        except (OSError, TelegramError, TimeoutError) as error:
+            logger.warning("Video link import failed (%s)", type(error).__name__)
+            job.update(state="error", error="Не удалось завершить импорт. Проверь ссылку и чат с ботом.")
+        finally:
+            self.busy = False
+
 
     def video_size_error(self) -> str:
         if self.large_video_button:

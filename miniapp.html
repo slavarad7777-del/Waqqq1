@@ -96,7 +96,7 @@
     details { border-top: 1px solid var(--border); padding-top: 4px; }
     summary { cursor: pointer; padding: 9px 0; }
     .range-note { font-size: .875rem; margin-top: 8px; }
-    video { display: block; max-height: 180px; width: 100%; }
+    video { position:fixed; width:1px; height:1px; opacity:.01; pointer-events:none; }
     progress { height: 14px; margin: 12px 0 5px; width: 100%; accent-color: var(--accent); }
     #status { overflow-wrap: anywhere; padding: 0 4px; }
     #status:empty { display: none; }
@@ -130,18 +130,41 @@
     [hidden] { display: none !important; }
   </style>
   <link rel="stylesheet" href="/app/assets/photoswipe-5.4.4.css">
-  <link rel="stylesheet" href="/app/assets/studio.css?v=1">
+  <link rel="stylesheet" href="/app/assets/studio.css?v=2">
   <script src="/app/assets/photoswipe-5.4.4.js"></script>
   <script src="/app/assets/embla-8.6.0.js"></script>
-  <script src="/app/assets/studio.js?v=1"></script>
+  <script src="/app/assets/studio.js?v=2"></script>
+  <script src="/app/assets/delivery.js?v=1"></script>
 </head>
 <body>
 <main>
   <header>
     <h1>Кадры из видео</h1>
-    <p class="hint">Обработка на телефоне</p>
   </header>
   <form id="controls" class="panel">
+    <nav class="source-tabs" aria-label="Источник видео">
+      <button id="phone-source" type="button" class="secondary" aria-pressed="true">С телефона</button>
+      <button id="telegram-source" type="button" class="secondary" aria-pressed="false">Из Telegram</button>
+    </nav>
+    <div id="telegram-guide" class="source-guide" hidden>
+      <p>Если пересылка разрешена, перешли видео до 20 МБ в чат с Wooster. Для большого видео попробуй «Поделиться» → «Команды» → Wooster, если Telegram передаёт сам файл.</p>
+      <button id="back-to-chat" type="button" class="secondary">Открыть чат с ботом</button>
+      <details id="remote-import" hidden>
+        <summary>Импорт по прямой ссылке до 600 МБ</summary>
+        <div class="remote-form">
+          <label><span class="field-label">HTTPS-ссылка на видео</span>
+            <input id="remote-url" type="url" inputmode="url" autocomplete="off" placeholder="https://…">
+          </label>
+          <label><span class="field-label">Количество кадров</span>
+            <input id="remote-count" type="number" inputmode="numeric" min="1" max="500" step="1" value="40">
+          </label>
+          <button id="remote-start" type="button">Извлечь и отправить</button>
+          <progress id="remote-progress" aria-label="Скачивание или отправка" hidden></progress>
+          <p id="remote-status" role="status" hidden></p>
+        </div>
+      </details>
+    </div>
+    <div id="phone-settings">
     <label class="file-picker">
       <span class="file-title">Выбрать видео</span>
       <span class="file-name" id="file-name"></span>
@@ -152,18 +175,18 @@
         <span class="field-label">Как выбрать кадры</span>
         <span class="select-wrap">
           <select id="mode">
-            <option value="interval">По интервалу</option>
             <option value="count">По количеству</option>
+            <option value="interval">По интервалу</option>
           </select>
         </span>
       </label>
-      <label id="interval-field">
+      <label id="interval-field" hidden>
         <span class="field-label">Интервал, сек.</span>
-        <input id="interval" type="text" inputmode="decimal" value="1" required>
+        <input id="interval" type="text" inputmode="decimal" value="1" required disabled>
       </label>
-      <label id="count-field" hidden>
+      <label id="count-field">
         <span class="field-label">Количество кадров</span>
-        <input id="count" type="number" inputmode="numeric" min="1" max="500" step="1" value="40" required disabled>
+        <input id="count" type="number" inputmode="numeric" min="1" max="500" step="1" value="40" required>
       </label>
     </div>
     <details id="range">
@@ -174,28 +197,49 @@
       </div>
       <p class="hint range-note">Введи секунды или время в формате 01:20. Пустые поля означают весь ролик.</p>
     </details>
-    <button id="start" type="submit">Показать кадры</button>
-    <button id="send" aria-live="polite" class="secondary" type="submit" disabled>Сразу отправить в чат</button>
+    <div class="sampling-preview" id="sampling-preview" hidden>
+      <div class="sampling-ruler" id="sampling-ruler" aria-hidden="true"></div>
+      <p id="sampling-caption" class="hint"></p>
+    </div>
+    <button id="start" type="submit" formnovalidate>Извлечь кадры</button>
+    <button id="send" aria-live="polite" class="secondary" type="submit" formnovalidate disabled>Сразу отправить в чат</button>
+    </div>
   </form>
-  <video muted playsinline preload="auto" hidden></video>
+  <video muted playsinline preload="auto" aria-hidden="true" tabindex="-1" hidden></video>
   <div id="main-feedback">
     <div id="job-feedback">
-      <progress id="progress" value="0" hidden></progress>
+      <div id="extraction" hidden>
+        <p id="extraction-label"></p>
+        <progress id="extraction-progress" value="0" aria-label="Готовые кадры"></progress>
+      </div>
+      <progress id="progress" value="0" aria-label="Отправлено в Telegram" hidden></progress>
       <p id="receipt" role="status" hidden></p>
       <p id="status" role="status" aria-live="polite"></p>
       <div id="recovery" hidden>
         <button id="seen" type="button" hidden>Эти кадры уже в чате</button>
         <button id="resume" type="button">Продолжить отправку</button>
+        <label id="reselect-wrap" class="secondary file-picker" hidden>
+          Выбрать то же видео
+          <input id="reselect" type="file" accept="video/*,.mp4,.mov,.m4v,.webm">
+        </label>
         <button id="stop-transfer" type="button" class="secondary">Завершить отправку</button>
       </div>
       <button id="close" type="button" hidden>Вернуться в чат</button>
     </div>
   </div>
   <section id="result" class="panel" aria-labelledby="result-heading" hidden>
-    <div class="sheet-head"><h2 id="result-heading">Обзор</h2><button id="options" class="secondary" aria-expanded="false" aria-controls="controls">Параметры</button></div>
-    <div class="sheet-tools"><button id="open-detail">Детально ›</button><button id="toggle-selection">Снять все</button></div>
+    <div class="sheet-head"><h2 id="result-heading">Раскадровка</h2><button id="options" class="secondary" aria-expanded="false" aria-controls="controls">Параметры</button></div>
+    <button id="hero" type="button" aria-label="Открыть выбранный кадр" hidden>
+      <img alt="" id="hero-image">
+      <span class="hero-meta"><span id="hero-number"></span><time id="hero-time"></time></span>
+    </button>
+    <div class="sheet-tools">
+      <button id="open-detail" type="button">Детально ›</button>
+      <button id="toggle-layout" type="button" aria-pressed="false" aria-label="Показать сетку кадров">Сетка</button>
+      <button id="toggle-selection" type="button">Снять все</button>
+    </div>
     <fieldset id="frame-set" aria-label="Выбор кадров для отправки и скачивания">
-      <div id="frames" class="frames"></div>
+      <div id="frames" class="frames" tabindex="0" aria-label="Лента кадров"></div>
     </fieldset>
     <div class="export-bar">
       <p id="result-count" class="result-count" role="status"></p>
@@ -253,7 +297,6 @@
   const maxPreviewBytes = 100_000_000;
   const result = document.querySelector("#result");
   const resultCount = document.querySelector("#result-count");
-  const frameSet = document.querySelector("#frame-set");
   const toggleSelection = document.querySelector("#toggle-selection");
   const previews = document.querySelector("#frames");
   const sendPreview = document.querySelector("#send-preview");
@@ -263,6 +306,36 @@
   const optionsButton = document.querySelector("#options");
   let studio;
   let activeIndex = 0;
+  let expectedFrames = 0;
+  let measuredDuration = 0;
+  let measurementRequest = 0;
+  let restoredFile;
+  let restoredBlobs;
+  const hero = document.querySelector("#hero");
+  const heroImage = document.querySelector("#hero-image");
+  const extraction = document.querySelector("#extraction");
+  const extractionProgress = document.querySelector("#extraction-progress");
+  const extractionLabel = document.querySelector("#extraction-label");
+  const reselect = document.querySelector("#reselect");
+  const reselectWrap = document.querySelector("#reselect-wrap");
+  const sourceGuide = document.querySelector("#telegram-guide");
+  const phoneSettings = document.querySelector("#phone-settings");
+  const phoneSource = document.querySelector("#phone-source");
+  const telegramSource = document.querySelector("#telegram-source");
+  const phoneSendHome = send.parentElement;
+
+  function selectSource(isTelegram) {
+    phoneSource.setAttribute("aria-pressed", String(!isTelegram));
+    telegramSource.setAttribute("aria-pressed", String(isTelegram));
+    sourceGuide.hidden = !isTelegram;
+    phoneSettings.hidden = isTelegram;
+  }
+  phoneSource.onclick = () => selectSource(false);
+  telegramSource.onclick = () => selectSource(true);
+  document.querySelector("#back-to-chat").onclick = () => {
+    if (telegram?.initData) telegram.close();
+    else location.href = "https://t.me/Wooster212_bot";
+  };
   optionsButton.onclick = () => {
     const expanded = form.classList.toggle("expanded");
     optionsButton.setAttribute("aria-expanded", String(expanded));
@@ -275,6 +348,15 @@
   const seen = document.querySelector("#seen");
   const resume = document.querySelector("#resume");
   let transfer;
+  const checkpoint = telegram?.initData
+    ? deliveryStorage(new URLSearchParams(telegram.initData).get("user")?.match(/"id":\s*(\d+)/)?.[1] ?? "")
+    : null;
+  const authHeaders = () => ({"X-Telegram-Init-Data": telegram.initData});
+  function saveTransfer() { if (transfer) checkpoint?.save(transfer); }
+
+  function fileIdentity(file) {
+    return [file.name, file.size, file.lastModified].join("\n");
+  }
   let busy = false;
   let zipFile;
   let zipUrl;
@@ -298,21 +380,25 @@
   } else {
     send.hidden = true;
   }
-  close.addEventListener("click", () => telegram.close());
+  close.addEventListener("click", () => telegram?.close());
+  lockControls(false);
 
   function lockControls(locked) {
     busy = locked;
-    locked = locked || Boolean(transfer);
+    const editingLocked = locked || Boolean(transfer);
     const byCount = mode.value === "count";
     document.querySelector("#interval-field").hidden = byCount;
     document.querySelector("#count-field").hidden = !byCount;
-    intervalInput.disabled = locked || byCount;
-    countInput.disabled = locked || !byCount;
-    mode.disabled = fileInput.disabled = start.disabled = locked;
-    send.disabled = locked || !telegram?.initData || send.dataset.state === "done";
-    optionsButton.disabled = document.querySelector("#open-detail").disabled = locked;
-    rangeStart.disabled = rangeEnd.disabled = locked;
-    frameSet.disabled = toggleSelection.disabled = locked;
+    intervalInput.disabled = editingLocked || byCount;
+    countInput.disabled = editingLocked || !byCount;
+    mode.disabled = fileInput.disabled = start.disabled = editingLocked;
+    send.disabled = editingLocked || !telegram?.initData || send.dataset.state === "done";
+    phoneSource.disabled = telegramSource.disabled = editingLocked;
+    optionsButton.disabled = editingLocked;
+    document.querySelector("#open-detail").disabled = !capturedFrames.length;
+    rangeStart.disabled = rangeEnd.disabled = editingLocked;
+    toggleSelection.disabled = editingLocked;
+    for (const entry of capturedFrames) entry.checkbox.disabled = editingLocked;
     updateExportActions();
   }
 
@@ -411,7 +497,7 @@
     activeIndex = 0;
     form.classList.remove("expanded");
     optionsButton.setAttribute("aria-expanded", "false");
-    form.append(send);
+    phoneSendHome.append(send);
     send.removeAttribute("data-state");
     send.textContent = "Сразу отправить в чат";
     for (const url of previewUrls.splice(0)) URL.revokeObjectURL(url);
@@ -419,7 +505,9 @@
     capturedFrames = [];
     selectedFrames = [];
     lastSentSelection = "";
-    result.hidden = true;
+    result.hidden = hero.hidden = extraction.hidden = true;
+    heroImage.removeAttribute("src");
+    expectedFrames = 0;
     previews.replaceChildren();
     status.textContent = "";
     close.hidden = progress.hidden = true;
@@ -429,13 +517,19 @@
     document.querySelector("#file-name").textContent = fileInput.files[0]?.name ?? "";
     rangeStart.value = rangeEnd.value = "";
     range.open = false;
+    measureVideo(fileInput.files[0]);
   });
 
   form.addEventListener("change", () => {
     if (busy) return;
     clearPreview();
     lockControls(false);
+    updateSamplingPreview();
   });
+  mode.addEventListener("change", () => telegram?.HapticFeedback?.selectionChanged());
+  for (const field of [countInput, intervalInput, rangeStart, rangeEnd]) {
+    field.addEventListener("input", updateSamplingPreview);
+  }
 
   function timecode(time) {
     const ms = Math.round(time * 1000);
@@ -449,14 +543,100 @@
   }
 
   function detail(index) {
-    if (studio || busy || transfer || !capturedFrames[index]) return;
-    studio = openStudio(index, capturedFrames, i => {
-      activeIndex = i;
+    if (studio || !capturedFrames[index]) return;
+    studio = openStudio(index, capturedFrames.slice(), i => {
+      selectHero(i, true);
       studio = undefined;
       capturedFrames[i]?.button.focus({preventScroll:true});
     }, updateSelection);
   }
-  document.querySelector("#open-detail").onclick = () => detail(activeIndex);
+  document.querySelector("#open-detail").onclick = hero.onclick = () => detail(activeIndex);
+
+  function selectHero(index, align = false) {
+    const frame = capturedFrames[index];
+    if (!frame) return;
+    if (activeIndex !== index) capturedFrames[activeIndex]?.button.removeAttribute("aria-current");
+    activeIndex = index;
+    frame.button.setAttribute("aria-current", "true");
+    if (heroImage.getAttribute("src") !== frame.fullUrl) {
+      heroImage.src = frame.fullUrl;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        heroImage.animate([{opacity: 0.62}, {opacity: 1}], {duration: 180});
+      }
+    }
+    hero.hidden = false;
+    document.querySelector("#hero-number").textContent = "Кадр " + (index + 1) + " / " + expectedFrames;
+    document.querySelector("#hero-time").textContent = frame.timecode;
+    if (align) frame.button.closest(".frame-card").scrollIntoView({block: "nearest", inline: "center"});
+  }
+
+  const toggleLayout = document.querySelector("#toggle-layout");
+  toggleLayout.onclick = () => {
+    const grid = previews.classList.toggle("contact-sheet");
+    toggleLayout.setAttribute("aria-pressed", String(grid));
+    toggleLayout.textContent = grid ? "Лента" : "Сетка";
+    toggleLayout.setAttribute("aria-label", grid ? "Показать ленту кадров" : "Показать сетку кадров");
+  };
+  let scrollFrame;
+  previews.addEventListener("scroll", () => {
+    if (scrollFrame || previews.classList.contains("contact-sheet")) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = undefined;
+      const first = previews.firstElementChild;
+      if (!first) return;
+      const step = first.offsetWidth + 8;
+      selectHero(Math.min(capturedFrames.length - 1, Math.round(previews.scrollLeft / step)));
+    });
+  }, {passive: true});
+
+  async function measureVideo(file) {
+    const request = ++measurementRequest;
+    measuredDuration = 0;
+    updateSamplingPreview();
+    if (!file) return;
+    const probe = document.createElement("video");
+    probe.preload = "metadata";
+    const url = URL.createObjectURL(file);
+    try {
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 6000);
+        const done = () => { clearTimeout(timer); resolve(); };
+        probe.onloadedmetadata = probe.onerror = done;
+        probe.src = url;
+      });
+      if (request === measurementRequest && Number.isFinite(probe.duration)) {
+        measuredDuration = probe.duration;
+        updateSamplingPreview();
+      }
+    } finally {
+      probe.removeAttribute("src");
+      probe.load();
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function updateSamplingPreview() {
+    const region = document.querySelector("#sampling-preview");
+    region.hidden = !measuredDuration;
+    if (!measuredDuration) return;
+    const ruler = document.querySelector("#sampling-ruler");
+    const caption = document.querySelector("#sampling-caption");
+    ruler.replaceChildren();
+    try {
+      const {startTime, length} = getRange(measuredDuration);
+      const {total, timeAt} = getSampling()({startTime, length});
+      const ticks = document.createDocumentFragment();
+      for (let i = 0; i < total; i += Math.ceil(total / 40)) {
+        const mark = document.createElement("i");
+        mark.style.left = (100 * timeAt(i) / measuredDuration) + "%";
+        ticks.append(mark);
+      }
+      ruler.append(ticks);
+      caption.textContent = total + " " + frameNoun(total) + " · " + timecode(startTime) + " – " + timecode(startTime + length);
+    } catch (error) {
+      caption.textContent = error.message;
+    }
+  }
 
   async function addPreview(entry, index, time) {
     const context = thumbnailCanvas.getContext("2d", {alpha: false});
@@ -483,10 +663,11 @@
     const caption = document.createElement("span");
     caption.textContent = timestamp;
     item.append(image, caption);
-    item.addEventListener("click", () => detail(index));
+    item.addEventListener("click", () => selectHero(index));
     const check = document.createElement("input");
     check.type = "checkbox";
     check.checked = true;
+    check.disabled = busy || Boolean(transfer);
     check.setAttribute("aria-label", "Включить кадр " + (index + 1));
     check.addEventListener("change", updateSelection);
     const checkLabel = document.createElement("label");
@@ -570,36 +751,30 @@
   }
 
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const minAlbumSpacing = 1000;
-  let albumSpacing = minAlbumSpacing;
   let nextAlbumAt = 0;
-
-  async function waitForAlbum() {
-    const remaining = Math.ceil(nextAlbumAt - performance.now());
-    if (remaining > 61_000) {
-      throw new Error("Telegram просит подождать ещё " + Math.ceil(remaining / 1000) + " сек.");
-    }
-    if (remaining > 0) await wait(remaining);
-  }
+  let albumSpacing = 0;
 
   async function sendAlbum(frames, first, total) {
     const body = new FormData();
+    const resolution = transfer.retryFirst === first ? "retry" : "";
+    body.append("job", transfer.id);
     body.append("first", String(first));
     body.append("total", String(total));
+    if (resolution) body.append("resolution", resolution);
     frames.forEach((frame, index) => body.append("frame", frame, "frame_" + (first + index) + ".jpg"));
     for (let attempt = 0; attempt < 4; attempt++) {
-      await waitForAlbum();
+      const remaining = Math.ceil(nextAlbumAt - performance.now());
+      if (remaining > 61_000) throw new Error("Telegram просит подождать ещё " + Math.ceil(remaining / 1000) + " сек.");
+      if (remaining > 0) await wait(remaining);
       nextAlbumAt = performance.now() + albumSpacing;
       transfer.uncertain = frames.length;
+      saveTransfer();
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 90000);
       let response, result;
       try {
         response = await fetch("/app/frames", {
-          method: "POST",
-          headers: {"X-Telegram-Init-Data": telegram.initData},
-          body,
-          signal: controller.signal,
+          method: "POST", headers: authHeaders(), body, signal: controller.signal,
         });
         result = await response.json().catch(() => ({}));
       } finally {
@@ -607,14 +782,18 @@
       }
       if (response.ok && result.sent === frames.length) {
         transfer.uncertain = 0;
-        albumSpacing = Math.max(minAlbumSpacing, Math.floor(albumSpacing * 0.8));
+        transfer.retryFirst = transfer.retryCount = undefined;
+        albumSpacing = Math.floor(albumSpacing * 0.75);
         return;
       }
-      if (result.error && [400,401,403,429].includes(response.status)) transfer.uncertain = 0;
+      if (result.error && [400, 401, 403, 429].includes(response.status)) {
+        transfer.uncertain = 0;
+        saveTransfer();
+      }
       const retryAfter = result.retry_after;
       if (response.status === 429 && Number.isFinite(retryAfter) && retryAfter >= 0) {
-        albumSpacing = Math.min(8000, albumSpacing * 2);
-        nextAlbumAt = Math.max(nextAlbumAt, performance.now() + (retryAfter + 1) * 1000);
+        albumSpacing = Math.min(8000, Math.max(1000, albumSpacing * 2));
+        nextAlbumAt = Math.max(nextAlbumAt, performance.now() + (retryAfter + 0.5) * 1000);
         if (retryAfter <= 60 && attempt < 3) {
           status.textContent = "Telegram просит подождать перед следующим альбомом…";
           continue;
@@ -770,113 +949,222 @@
     receipt.textContent = "Доставлено в Telegram · " + transfer.sent + " из " + transfer.total;
   }
 
+  function newTransfer(total, direct, file) {
+    transfer = {id: crypto.randomUUID(), total, sent: 0, uncertain: 0, direct};
+    if (direct) {
+      transfer.file = fileIdentity(file);
+      transfer.options = [mode.value, countInput.value, intervalInput.value, rangeStart.value, rangeEnd.value];
+    }
+    saveTransfer();
+  }
+
   async function sendSeries(total, getFrame, direct) {
-    const starting = !transfer;
-    if (starting) transfer = {total, sent: 0, uncertain: 0, direct};
     if (direct) jobFeedback.prepend(send);
     recovery.hidden = true;
     updateReceipt();
-    if (starting && !direct) selectedFrames.slice(0, 3).forEach(frame => stackImage(frame.thumb));
+    if (!direct) selectedFrames.slice(0, 3).forEach(frame => stackImage(frame.thumb));
     let batch = [], bytes = 0;
+    let inFlight;
     async function flush() {
+      if (inFlight) await inFlight;
+      const group = batch;
       const first = transfer.sent + 1;
-      status.textContent = "Отправляю " + first + "–" + (first + batch.length - 1) + "…";
-      await sendAlbum(batch, first, total);
-      transfer.sent += batch.length;
-      updateReceipt();
       batch = [];
       bytes = 0;
+      status.textContent = "Отправляю " + first + "–" + (first + group.length - 1) + "…";
+      // Attach rejection handling immediately while the next group is being decoded.
+      inFlight = sendAlbum(group, first, total).then(() => {
+        transfer.sent += group.length;
+        saveTransfer();
+        updateReceipt();
+      });
+      inFlight.catch(() => {});
     }
-    for (let index = transfer.sent; index < total; index++) {
-      const frame = await getFrame(index);
-      if (direct && index < 3 && send.querySelector("[data-stack]").children.length === index) {
-        const url = URL.createObjectURL(frame);
-        previewUrls.push(url);
-        stackImage(url);
+
+    try {
+      for (let index = transfer.sent; index < total; index++) {
+        const frame = await getFrame(index);
+        if (bytes + frame.size > maxAlbumBytes) await flush();
+        batch.push(frame);
+        bytes += frame.size;
+        const batchLimit = !inFlight && transfer.retryCount ? transfer.retryCount : maxAlbum;
+        if (batch.length === batchLimit) await flush();
       }
-      if (bytes + frame.size > maxAlbumBytes) await flush();
-      batch.push(frame);
-      bytes += frame.size;
-      if (batch.length === maxAlbum) await flush();
+      if (batch.length) await flush();
+      if (inFlight) await inFlight;
+      finishTransfer();
+    } catch (error) {
+      if (inFlight) await inFlight;
+      throw error;
     }
-    if (batch.length) await flush();
-    finishTransfer();
   }
 
   function finishTransfer() {
     const delivered = transfer.sent;
     if (transfer.direct) {
       deliveryButton(send, "done", delivered, delivered);
-      form.append(send);
+      phoneSendHome.append(send);
+    } else {
+      lastSentSelection = selectionKey();
     }
-    else lastSentSelection = selectionKey();
-    transfer = undefined;
+    checkpoint?.remove(transfer.id);
+    transfer = restoredFile = restoredBlobs = undefined;
     recovery.hidden = true;
     close.hidden = false;
     receipt.hidden = progress.hidden = true;
     status.textContent = "Доставлено в Telegram · " + delivered + " из " + delivered;
+    telegram?.HapticFeedback?.notificationOccurred("success");
   }
 
   function pauseTransfer(error) {
     if (!transfer) { status.textContent = error.message; return; }
     updateReceipt();
+    saveTransfer();
     const uncertain = transfer.uncertain;
     const group = (transfer.sent + 1) + "–" + (transfer.sent + uncertain);
     status.textContent = uncertain
       ? "Нет подтверждения для " + group + ". Проверь эту группу в чате перед продолжением."
       : error.message;
+    const fileNeeded = transfer.direct && !fileInput.files[0] && !restoredFile && transfer.sent < transfer.total;
     seen.hidden = !uncertain;
+    reselectWrap.hidden = !fileNeeded;
+    resume.hidden = fileNeeded;
     resume.textContent = uncertain ? "В чате нет этой группы — повторить" : "Продолжить отправку";
     recovery.hidden = false;
   }
 
-  function continueTransfer(markDelivered) {
+  async function reconcile() {
+    const {id, sent, uncertain} = transfer;
+    if (!uncertain) return;
+    try {
+      const response = await fetch("/app/frames?" + new URLSearchParams({job: id, first: sent + 1}), {
+        headers: authHeaders(),
+        signal: AbortSignal.timeout?.(8000),
+      });
+      if (!response.ok) return;
+      const result = await response.json();
+      if (transfer?.id !== id) return;
+      if (result.sent === uncertain) {
+        transfer.sent += uncertain;
+        transfer.uncertain = 0;
+        saveTransfer();
+        if (transfer.sent === transfer.total) { finishTransfer(); lockControls(false); }
+        else pauseTransfer(new Error("Отправка приостановлена."));
+      } else if (result.state === "sending") {
+        status.textContent = "Telegram ещё принимает этот альбом. Подожди и проверь чат.";
+      }
+    } catch {}
+  }
+
+  async function continueTransfer(markDelivered) {
     if (busy || !transfer) return;
-    if (markDelivered) transfer.sent += transfer.uncertain;
+    if (markDelivered && transfer.uncertain) {
+      const first = transfer.sent + 1;
+      const count = transfer.uncertain;
+      const body = new URLSearchParams({job: transfer.id, first, total: transfer.total, count, resolution: "confirmed"});
+      lockControls(true);
+      seen.disabled = resume.disabled = true;
+      try {
+        const response = await fetch("/app/frames", {method: "POST", headers: authHeaders(), body});
+        const result = await response.json();
+        if (!response.ok || result.sent !== count) throw new Error(result.error || "Не удалось сверить отправку.");
+        transfer.sent += count;
+      } catch (error) {
+        status.textContent = error.message;
+        return;
+      } finally {
+        seen.disabled = resume.disabled = false;
+        lockControls(false);
+      }
+    } else if (transfer.uncertain) {
+      transfer.retryFirst = transfer.sent + 1;
+      transfer.retryCount = transfer.uncertain;
+    }
     transfer.uncertain = 0;
-    updateReceipt();
-    recovery.hidden = true;
+    saveTransfer();
     if (transfer.sent === transfer.total) {
       finishTransfer();
       lockControls(false);
-    } else if (transfer.direct) {
+    } else if (transfer.direct && (fileInput.files[0] || restoredFile)) {
       runVideo(true, true);
+    } else if (transfer.direct) {
+      pauseTransfer(new Error("Выбери то же видео, чтобы продолжить."));
     } else {
       sendSelection();
     }
   }
+
+  async function restoreTransfer() {
+    if (!checkpoint) return;
+    const saved = checkpoint.load();
+    if (!saved) return;
+    transfer = saved;
+    if (saved.direct) {
+      [mode.value, countInput.value, intervalInput.value, rangeStart.value, rangeEnd.value] = saved.options;
+    } else {
+      restoredBlobs = await checkpoint.loadFrames(saved.id);
+    }
+    lockControls(false);
+    pauseTransfer(new Error("Отправка приостановлена."));
+    if (!saved.direct && !restoredBlobs?.length) {
+      status.textContent = "Телефон очистил сохранённые кадры. Останови задачу перед извлечением заново.";
+      resume.hidden = true;
+    }
+    await reconcile();
+  }
+
+  reselect.onchange = () => {
+    const chosen = reselect.files[0];
+    if (!chosen || !transfer) return;
+    if (fileIdentity(chosen) !== transfer.file) {
+      status.textContent = "Выбери тот же файл, из которого сделаны кадры.";
+      reselect.value = "";
+      return;
+    }
+    restoredFile = chosen;
+    reselectWrap.hidden = false;
+    resume.hidden = false;
+    if (!transfer.uncertain) status.textContent = "Исходник найден. Можно продолжить отправку.";
+  };
   resume.onclick = () => continueTransfer(false);
   seen.onclick = () => continueTransfer(true);
   document.querySelector("#stop-transfer").onclick = () => {
     if (busy || !transfer) return;
     status.textContent = "Отправка завершена. Подтверждено " + transfer.sent + " из " + transfer.total + ".";
-    receipt.hidden = progress.hidden = recovery.hidden = true;
+    receipt.hidden = progress.hidden = recovery.hidden = extraction.hidden = true;
     if (transfer.direct) {
-      form.append(send);
+      phoneSendHome.append(send);
       send.removeAttribute("data-state");
       send.textContent = "Сразу отправить в чат";
     }
-    transfer = undefined;
+    checkpoint?.remove(transfer.id);
+    transfer = restoredFile = restoredBlobs = undefined;
     lockControls(false);
   };
 
-  function beginProgress(total) {
-    progress.max = total;
-    progress.value = 0;
-    progress.hidden = false;
+  function showExtraction(count, total) {
+    extraction.hidden = false;
+    extractionProgress.max = total;
+    extractionProgress.value = count;
+    extractionLabel.textContent = "Готово кадров · " + count + " из " + total;
   }
 
   sendPreview.addEventListener("click", () => { if (!sendPreview.disabled) sendSelection(); });
   async function sendSelection() {
-    if (busy || !telegram?.initData || !selectedFrames.length) return;
-    const frames = selectedFrames;
+    if (busy || !telegram?.initData) return;
+    const blobs = restoredBlobs ?? selectedFrames.map(frame => frame.blob);
+    if (!blobs.length) return;
     lockControls(true);
-    exportFeedback.append(jobFeedback);
+    (result.hidden ? mainFeedback : exportFeedback).append(jobFeedback);
     close.hidden = true;
-    beginProgress(frames.length);
     telegram.enableClosingConfirmation?.();
     try {
-      await sendSeries(frames.length, index => frames[index].blob, false);
+      if (!transfer) {
+        newTransfer(blobs.length, false);
+        await checkpoint?.saveFrames(transfer, blobs);
+      }
+      showExtraction(blobs.length, blobs.length);
+      await sendSeries(blobs.length, index => blobs[index], false);
     } catch (error) {
       pauseTransfer(error);
     } finally {
@@ -892,8 +1180,11 @@
 
   async function runVideo(directSend, resuming) {
     if (busy || (directSend && !telegram?.initData)) return;
-    const file = fileInput.files[0];
-    if (!file) return;
+    const file = restoredFile || fileInput.files[0];
+    if (!file) {
+      status.textContent = "Выбери видео, чтобы извлечь кадры.";
+      return;
+    }
     let sampling;
     try {
       sampling = getSampling();
@@ -926,46 +1217,55 @@
       const context = canvas.getContext("2d", {alpha: false});
       if (!context) throw new Error("Этот телефон не смог подготовить фотографии.");
 
-      beginProgress(total);
-      if (directSend) {
-        await sendSeries(total, index => {
-          status.textContent = "Готовлю кадр " + (index + 1) + " из " + total + "…";
-          return capture(timeAt(index), context, width, height);
-        }, true);
-        return;
-      }
-
+      expectedFrames = total;
+      showExtraction(transfer?.sent ?? 0, total);
       const thumbnailScale = Math.min(1, 260 / Math.max(canvas.width, canvas.height));
       thumbnailCanvas.width = Math.max(1, Math.round(canvas.width * thumbnailScale));
       thumbnailCanvas.height = Math.max(1, Math.round(canvas.height * thumbnailScale));
       let totalBytes = 0;
-      for (let index = 0; index < total; index++) {
+      async function extract(index, keepPreview) {
         const time = timeAt(index);
         const frame = await capture(time, context, width, height);
+        showExtraction(index + 1, total);
+        if (!keepPreview) return frame;
         totalBytes += frame.size;
         if (totalBytes > maxPreviewBytes) {
-          const sendHint = telegram?.initData ? " Для отправки без предпросмотра нажми «Сразу отправить в чат»." : "";
-          throw new Error("Кадры занимают слишком много памяти. Уменьши их количество или увеличь интервал." + sendHint);
+          throw new Error("Кадры занимают слишком много памяти. Уменьши их количество или отправь их сразу в чат.");
         }
-        const entry = {
-          name: frameName(index),
-          blob: frame,
-        };
+        const entry = {name: frameName(index), blob: frame};
         await addPreview(entry, index, time);
         capturedFrames.push(entry);
-        progress.value = index + 1;
-        if (index % 5 === 0 || index === total - 1) status.textContent = "Готово " + (index + 1) + " из " + total;
+        if (capturedFrames.length === 1) {
+          result.hidden = false;
+          exportFeedback.append(jobFeedback);
+          if (!directSend) status.textContent = "";
+          selectHero(0);
+          document.querySelector("#open-detail").disabled = false;
+          result.scrollIntoView({block: "start"});
+        }
+        return frame;
+      }
+
+      if (directSend) {
+        if (!transfer) newTransfer(total, true, file);
+        if (transfer.total !== total) throw new Error("Количество кадров изменилось. Проверь исходник.");
+        const keepPreview = total <= 40 && transfer.sent === 0;
+        await sendSeries(total, index => extract(index, keepPreview), true);
+      } else {
+        for (let index = 0; index < total; index++) await extract(index, true);
+        status.textContent = "";
       }
       updateSelection();
       share.hidden = !canShareZip;
       sendPreview.hidden = !telegram?.initData;
-      status.textContent = "";
-      progress.hidden = true;
-      result.hidden = false;
-      activeIndex = 0;
-      result.scrollIntoView({block: "start"});
+      if (directSend && capturedFrames.length) {
+        lastSentSelection = selectionKey();
+      }
     } catch (error) {
-      if (!directSend) clearPreview();
+      if (!directSend && capturedFrames.length) {
+        updateSelection();
+        share.hidden = !canShareZip;
+      }
       pauseTransfer(error);
     } finally {
       telegram?.disableClosingConfirmation?.();
@@ -978,6 +1278,92 @@
       lockControls(false);
     }
   }
+
+  const remoteImport = document.querySelector("#remote-import");
+  const remoteUrl = document.querySelector("#remote-url");
+  const remoteCount = document.querySelector("#remote-count");
+  const remoteStart = document.querySelector("#remote-start");
+  const remoteStatus = document.querySelector("#remote-status");
+  const remoteProgress = document.querySelector("#remote-progress");
+  let remoteTimer;
+
+  function showRemoteProgress(job) {
+    if (job.state === "none") return;
+    const ongoing = ["download", "extract", "send"].includes(job.state);
+    remoteStart.disabled = remoteUrl.disabled = remoteCount.disabled = ongoing;
+    remoteProgress.hidden = !ongoing;
+    remoteStatus.hidden = false;
+    remoteProgress.removeAttribute("value");
+    if (job.state === "download") {
+      const loaded = (job.bytes / 1_000_000).toLocaleString("ru", {maximumFractionDigits: 1});
+      remoteStatus.textContent = "Получаю видео · " + loaded + " МБ";
+      if (job.bytes_total) {
+        remoteProgress.max = job.bytes_total;
+        remoteProgress.value = job.bytes;
+      }
+    } else if (job.state === "extract") {
+      remoteStatus.textContent = "Извлекаю " + job.count + " " + frameNoun(job.count) + " на сервере…";
+    } else if (job.state === "send") {
+      remoteProgress.max = job.count;
+      remoteProgress.value = job.sent;
+      remoteStatus.textContent = "В Telegram · " + job.sent + " из " + job.count;
+    } else if (job.state === "done") {
+      remoteStatus.textContent = "В чате · " + job.sent + " " + frameNoun(job.sent);
+    } else {
+      remoteStatus.textContent = job.error;
+    }
+    if (ongoing) scheduleRemotePoll();
+  }
+
+  function scheduleRemotePoll() {
+    clearTimeout(remoteTimer);
+    remoteTimer = setTimeout(async () => {
+      try {
+        const response = await fetch("/app/remote", {headers: authHeaders()});
+        if (!response.ok) throw new Error();
+        const job = await response.json();
+        if (job.state === "none" && remoteStart.disabled) {
+          showRemoteProgress({state: "error", error: "Сервер не сохранил состояние импорта. Проверь чат с ботом."});
+          return;
+        }
+        showRemoteProgress(job);
+      } catch {
+        if (remoteStart.disabled) {
+          remoteStatus.textContent = "Связь прервалась. Проверяю состояние импорта…";
+          scheduleRemotePoll();
+        }
+      }
+    }, 2500);
+  }
+
+  if (telegram?.initData) {
+    remoteImport.hidden = false;
+    remoteImport.addEventListener("toggle", () => { if (remoteImport.open) scheduleRemotePoll(); });
+    remoteStart.onclick = async () => {
+      if (!remoteCount.reportValidity()) return;
+      if (!remoteUrl.value.trim() || !remoteUrl.reportValidity()) {
+        remoteStatus.hidden = false;
+        remoteStatus.textContent = "Вставь прямую HTTPS-ссылку на видео.";
+        return;
+      }
+      remoteStart.disabled = true;
+      remoteStatus.hidden = false;
+      remoteStatus.textContent = "Передаю ссылку серверу…";
+      try {
+        const body = new URLSearchParams({url: remoteUrl.value, count: remoteCount.value});
+        const response = await fetch("/app/remote", {method: "POST", headers: authHeaders(), body});
+        const job = await response.json();
+        if (!response.ok) throw new Error(job.error || "Не удалось запустить импорт.");
+        remoteUrl.value = "";
+        showRemoteProgress(job);
+      } catch (error) {
+        remoteStart.disabled = false;
+        remoteStatus.textContent = error.message;
+      }
+    };
+  }
+
+  restoreTransfer();
 </script>
 </body>
 </html>
