@@ -73,8 +73,8 @@ main:has(#result:not([hidden])) { padding-top:max(12px,env(safe-area-inset-top))
 .sampling-ruler i { position:absolute; width:2px; top:5px; bottom:0; background:var(--accent); animation:tick-in .18s ease-out both; }
 .sampling-preview p { font:500 .79rem var(--mono); overflow-wrap:anywhere; }
 @keyframes tick-in { from { opacity:.15; transform:scaleY(.5); } }
-#result { animation:result-in .23s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes result-in { from { opacity:0; transform:translateY(12px); } }
+#result { animation:result-in .23s ease-out; }
+@keyframes result-in { from { opacity:.45; } }
 #hero { display:grid; position:relative; padding:0; overflow:hidden; background:#0b0a09; color:var(--ink); aspect-ratio:16/10; border:1px solid var(--border); border-radius:16px; }
 #hero img { display:block; width:100%; height:100%; position:absolute; inset:0; object-fit:contain; }
 .hero-meta { position:absolute; bottom:0; inset-inline:0; display:flex; justify-content:space-between; gap:8px; padding:24px 12px 10px; background:linear-gradient(transparent,#090806ed); font:600 .85rem var(--mono); }
@@ -101,3 +101,5 @@ header { padding-top:clamp(4px,2vh,20px); }
 .export-bar { padding-bottom:max(12px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px)); }
 .frames.contact-sheet { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; overflow:visible; }
 .frames.contact-sheet .frame-card { animation:none; }
+main[data-extracting] .export-bar .result-actions { display:none !important; }
+.result-count:empty { display:none; }

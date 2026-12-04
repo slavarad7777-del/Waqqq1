@@ -32,7 +32,7 @@
       max-width: 690px;
       padding: max(26px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
     }
-    main:has(#result:not([hidden])) { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+    main:has(#result:not([hidden])) { padding-bottom: calc(var(--export-height, 132px) + 12px); }
     h1 { font-size: clamp(33px, 8vw, 46px); font-weight: 750; letter-spacing: -.05em; line-height: 1.05; margin: 0 0 8px; }
     h2 { font-size: 22px; letter-spacing: -.035em; margin: 0; }
     p { line-height: 1.45; margin: 0; }
@@ -115,7 +115,6 @@
     .result-actions { display: flex; gap: 8px; }
     .result-actions > * { flex: 1 1 0; min-width: 0; }
     #share { flex: 0 1 auto; width: auto; padding-inline: 8px; font-size: .875rem; }
-    main:has(#export-feedback #job-feedback) { padding-bottom: calc(215px + env(safe-area-inset-bottom)); }
     #export-feedback:empty { display: none; }
     #export-feedback #job-feedback { display: grid; gap: 6px; }
     #export-feedback :is(progress, #status, #close) { margin: 0; }
@@ -130,7 +129,7 @@
     [hidden] { display: none !important; }
   </style>
   <link rel="stylesheet" href="/app/assets/photoswipe-5.4.4.css">
-  <link rel="stylesheet" href="/app/assets/studio.css?v=2">
+  <link rel="stylesheet" href="/app/assets/studio.css?v=3">
   <script src="/app/assets/photoswipe-5.4.4.js"></script>
   <script src="/app/assets/embla-8.6.0.js"></script>
   <script src="/app/assets/studio.js?v=2"></script>
@@ -296,6 +295,13 @@
   const maxPhotoBytes = 2_000_000;
   const maxPreviewBytes = 100_000_000;
   const result = document.querySelector("#result");
+  const main = result.parentElement;
+  const exportBar = result.querySelector(".export-bar");
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      if (!result.hidden) main.style.setProperty("--export-height", exportBar.offsetHeight + "px");
+    }).observe(exportBar);
+  }
   const resultCount = document.querySelector("#result-count");
   const toggleSelection = document.querySelector("#toggle-selection");
   const previews = document.querySelector("#frames");
@@ -929,7 +935,7 @@
     }
     button.style.setProperty("--sent", sent / total);
     button.lastElementChild.textContent = state === "done"
-      ? "✓ " + total + " " + frameNoun(total) + " в чате" : sent + " из " + total;
+      ? "✓ " + total + " " + frameNoun(total) + " в чате" : "Отправляю кадры";
   }
   function stackImage(url) {
     const button = transfer.direct ? send : sendPreview;
@@ -1194,6 +1200,7 @@
     }
 
     if (!resuming) clearPreview();
+    main.setAttribute("data-extracting", "");
     lockControls(true);
     status.textContent = "Открываю видео…";
     telegram?.enableClosingConfirmation?.();
@@ -1275,6 +1282,7 @@
       URL.revokeObjectURL(source);
       canvas.width = canvas.height = 1;
       thumbnailCanvas.width = thumbnailCanvas.height = 1;
+      main.removeAttribute("data-extracting");
       lockControls(false);
     }
   }
